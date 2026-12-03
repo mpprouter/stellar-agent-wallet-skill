@@ -30,6 +30,7 @@ interface CliArgs {
   myAddress?: string;
   token: "USDC" | "USDT";
   yes: boolean;
+  maxSource?: string;
 }
 
 function parseArgs(): CliArgs {
@@ -40,6 +41,7 @@ function parseArgs(): CliArgs {
     if (k === "--chain") a.chain = argv[++i] as Chain;
     else if (k === "--amount") a.amount = argv[++i];
     else if (k === "--my-address") a.myAddress = argv[++i];
+    else if (k === "--max-source") a.maxSource = argv[++i];
     else if (k === "--token") a.token = argv[++i] as "USDC" | "USDT";
     else if (k === "--yes" || k === "-y") a.yes = true;
   }
@@ -78,6 +80,7 @@ async function main() {
     amount: args.amount,
     json: false,
     yes: args.yes,
+    maxSource: args.maxSource,
   };
 
   await sendPaymentMain(sendArgs);

@@ -22,6 +22,8 @@ Both map to the same Rozo `POST /payments` call. This skill exists to match natu
 
 Ordinary USDT settlement is private beta outside this public wallet integration. USDT0 is a distinct Stellar asset on specific Rozo API routes. See [accepted currencies](https://docs.rozo.ai/start/accepted-currencies).
 
+Funding a Rozo quote requires confirming the actual source total including fees. For unattended funding, supply both `--yes` and `--max-source <USDC>` with a ceiling up to $5. A quote above that amount prompts again. The returned destination, token, amount and memo must match the request.
+
 ## Supported destinations
 
 Same as `send-payment`:

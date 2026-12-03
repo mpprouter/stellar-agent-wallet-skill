@@ -1,3 +1,5 @@
+export const MAX_AUTO_CEILING_USD = 5;
+
 // Ownership proofs are specific to the MPP Router job protocol.
 const routerOrigin = "https://apiserver.mpprouter.dev";
 

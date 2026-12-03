@@ -1,5 +1,9 @@
 # Changelog — Stellar Agentic Wallet
 
+## 1.8.11
+
+Explicit key selection now reads just the chosen file, with owner and permission checks. Older installations and dotenv wallets can be selected by exact path. The onboard check uses Git's ignore and tracked-file semantics. Cross-chain automation must provide a source spending ceiling, includes fees when checking it, and validates the returned route. Public key inspection is read-only and key creation uses exclusive file creation.
+
 ## 1.8.10
 
 Bind every signed Soroban authorization to the payer and exact transfer with no nested calls. Paid APIs require the canonical network USDC contract. Apply swap confirmation to maximum spend, avoid retaining secrets in output redaction and inspect existing refund response headers without replaying a payment. Refresh dependency locks to clear the npm production advisories reported on the previous distribution.
