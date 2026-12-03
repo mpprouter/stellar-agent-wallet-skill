@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { trustedJobTarget, validateUnattendedPayment } from "./src/pay-per-call-policy.js";
+import { trustedJobTarget, unattendedMode, validateUnattendedPayment } from "./src/pay-per-call-policy.js";
 
 const paid = "https://apiserver.mpprouter.dev/v1/services/demo/run";
 const path = "/v1/services/demo/jobs/job-1";
@@ -18,4 +18,12 @@ for (const invalid of [{expectPayTo: ""}, {expectAsset: ""}, {expectAmountUsdc: 
   {expectAmountUsdc: "0.0000001x"}, {expectAmountTolerance: 0.01}]) {
   assert.throws(() => validateUnattendedPayment(challenge, {...args, ...invalid}));
 }
+
+assert.equal(unattendedMode(1, true), "--yes");
+assert.equal(unattendedMode(1, false, 1), "--max-auto");
+assert.equal(unattendedMode(1, false), undefined);
+assert.equal(unattendedMode(1.01, true, 1), undefined);
+assert.equal(unattendedMode(5.01, true), undefined);
+assert.equal(unattendedMode(NaN, true), undefined);
+assert.equal(unattendedMode(0, true), undefined);
 console.log("Pay-per-call policy checks passed.");

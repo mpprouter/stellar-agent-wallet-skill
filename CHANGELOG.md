@@ -1,5 +1,9 @@
 # Changelog — Stellar Agentic Wallet
 
+## 1.8.12
+
+Limit wallet setup, balance and catalog discovery to explicit Stellar or MPP requests. Discovery alone never authorizes paid invocation. Both unattended pay-per-call paths emit an audit marker after credential signing, with only the mode and no wallet or payment details.
+
 ## 1.8.11
 
 Explicit key selection now reads just the chosen file, with owner and permission checks. Older installations and dotenv wallets can be selected by exact path. The onboard check uses Git's ignore and tracked-file semantics. Cross-chain automation must provide a source spending ceiling, includes fees when checking it, and validates the returned route. Public key inspection is read-only and key creation uses exclusive file creation.
