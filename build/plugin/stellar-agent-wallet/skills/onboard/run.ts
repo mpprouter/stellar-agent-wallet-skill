@@ -32,6 +32,7 @@ import {
 import { readBalances, totalUsdc } from "../../scripts/src/balance.js";
 import { runAddTrustline } from "../check-balance/add-trustline.js";
 import { runSwap, type SwapArgs } from "../check-balance/swap-xlm-to-usdc.js";
+import { recordSwitch, takeSwitch, type SwitchValues } from "../../scripts/src/cli-switch.js";
 
 const TRUSTLINE_RESERVE_XLM = 0.5;
 const TXN_CUSHION_XLM = 0.1; // room for tx fees and a swap round-trip
@@ -47,16 +48,26 @@ interface CmdArgs {
 
 function parseCmdArgs(rest: string[]): CmdArgs {
   const a: CmdArgs = { setup: false, json: false, iKnow: false, yes: false };
+  const switches: SwitchValues = new Map();
   for (let i = 0; i < rest.length; i++) {
     const k = rest[i];
-    if (k === "--setup") a.setup = true;
-    else if (k === "--swap") {
+    const last =
+      takeSwitch(rest, i, ["--setup"], switches) ??
+      takeSwitch(rest, i, ["--i-know"], switches) ??
+      takeSwitch(rest, i, ["--yes", "-y"], switches);
+    if (last !== undefined) {
+      i = last;
+      continue;
+    }
+    if (k === "--swap") {
       a.swapXlm = parseFloat(rest[++i]);
-      a.setup = true;
+      // --swap implies --setup, so "--setup false --swap N" is a conflict.
+      recordSwitch(switches, "--setup", true);
     } else if (k === "--json") a.json = true;
-    else if (k === "--i-know") a.iKnow = true;
-    else if (k === "--yes" || k === "-y") a.yes = true;
   }
+  a.setup = switches.get("--setup") ?? false;
+  a.iKnow = switches.get("--i-know") ?? false;
+  a.yes = switches.get("--yes") ?? false;
   return a;
 }
 

@@ -6,6 +6,8 @@ description: >
   the Classic DEX, pay a Stellar deposit address directly with a memo, and
   bridge/send USDC cross-chain to Ethereum, Arbitrum, Base, BSC, Polygon, Solana,
   or back to Stellar via Rozo. Client-only, sponsored mode, testnet and mainnet.
+  Also inspects Coinbase, Stripe Crypto and Rozo payment links with pay-link,
+  which records dry-run entries in a local ledger file and never signs or submits.
   Explains which Rozo payment currencies are available through Stellar, hosted Checkout, or a route-specific API.
   Triggers on "stellar wallet", "pay per call stellar", "x402 stellar",
   "find Stellar-paid services on MPP Router", "check stellar balance", "swap xlm to usdc", "add usdc trustline",
@@ -14,7 +16,7 @@ description: >
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.16
+  version: 1.8.17
   license: MIT
   runtime: node
   minimum_node_version: "22"
@@ -25,9 +27,19 @@ metadata:
       When the user requests wallet creation, writes a new plaintext signing key to
       ./.stellar-secret or the path selected with --out, using exclusive creation
       and owner-only mode 0600. An existing destination is refused. Can write a
-      payment receipt on request.
-    subprocess: Invokes the Stellar CLI for a selected identity and Git to check wallet file ignore status.
-    spending: Signs approved transfers and restricted MPP Router job ownership proofs.
+      payment receipt on request. pay-link reads and writes a local ledger file
+      (.pay-link-ledger.json, or the path given with --ledger) that records
+      dry-run entries.
+    subprocess: >-
+      Invokes the Stellar CLI for a selected identity and Git to check wallet file
+      ignore status. pay-link runs `node <script> --url <link>` for a local
+      inspector script named by the PAY_COINBASE_INSPECTOR or PAY_STRIPE_INSPECTOR
+      environment variable; that script is not part of this package.
+    spending: >-
+      Signs approved transfers and restricted MPP Router job ownership proofs.
+      add-trustline signs and submits a USDC trustline on mainnet without a
+      prompt (fee about 100 stroops, locks 0.5 XLM reserve). pay-link never
+      signs or submits.
   homepage: https://www.mpprouter.dev/
   repository: https://github.com/mpprouter/stellar-agent-wallet-skill
 
@@ -88,10 +100,19 @@ metadata:
 
   # Commands that move funds.
   #
-  # - send-payment, send-raw, bridge: ALWAYS prompt on mainnet (unless --yes).
+  # - send-raw: prompts on mainnet and testnet unless --yes.
+  # - send-payment, bridge (mainnet only): prompt unless --yes AND a
+  #   --max-source of at most $5 that covers the quoted source amount.
   # - pay-per-call: prompts before every mainnet payment. No persistent
-  #   autopay — every payment requires explicit confirmation unless
-  #   --max-auto is passed for session-only automation.
+  #   autopay. Every payment requires explicit confirmation unless --yes
+  #   or --max-auto is passed for session-only automation (both capped at $5).
+  # - swap-xlm-to-usdc: prompts on mainnet unless --yes; swaps above
+  #   50,000 XLM or 10,000 USDC always prompt.
+  # - add-trustline: signs and submits WITHOUT a prompt on either network
+  #   (fee about 100 stroops, locks 0.5 XLM reserve). onboard --setup
+  #   prompts before adding the trustline unless --yes.
+  # - An explicit negative value (--yes false, --yes=no, --yes off) is read
+  #   as "not approved"; an unrecognised --yes=<value> is an error.
   # - Always pass --expect-pay-to / --expect-amount / --expect-asset
   #   (typically piped from `discover --json`) to verify the 402
   #   challenge matches the catalog. Mismatch → abort before signing.
@@ -100,6 +121,8 @@ metadata:
     - send-payment
     - send-raw
     - bridge
+    - swap-xlm-to-usdc
+    - add-trustline
 
   # Outbound endpoints this skill contacts on its own. NOT exhaustive:
   # pay-per-call also fetches whatever 402 service URL the user supplies,
@@ -136,7 +159,7 @@ This skill is a **Stellar wallet**. It signs on-chain transactions using a priva
 
 **Never paste your secret into any UI or chat you do not fully control.** Keep it in the secret file only.
 
-**Every mainnet spend prompts before signing — do not bypass this.** `send-payment` and `bridge` always prompt (unless `--yes` and a sufficient `--max-source` of at most $5 were set for a matching cross-chain quote). `pay-per-call` prompts before every mainnet payment with no persistent autopay — confirmation is required for every call.
+**Mainnet spends prompt before signing, with one exception. Do not bypass the prompts.** `send-payment` and `bridge` always prompt (unless `--yes` and a sufficient `--max-source` of at most $5 were set for a matching cross-chain quote). `send-raw` and `swap-xlm-to-usdc` prompt unless `--yes`. `pay-per-call` prompts before every mainnet payment with no persistent autopay; confirmation is required for every call unless `--yes` or `--max-auto` is used within the $5 cap. The exception is `add-trustline`: run directly, it signs and submits the USDC trustline on mainnet without a prompt. It moves no funds to anyone, but it pays a network fee of about 100 stroops and locks 0.5 XLM as reserve. `onboard --setup` asks before adding the trustline unless `--yes` is passed. `--yes false`, `--yes=no` and `--yes off` mean "not approved".
 
 **Session-only automation with `--max-auto`, capped at $5.00:** For scripted pipelines, pass `--max-auto <USD>` to skip the prompt for payments at or below that amount within the current process only. This setting is never saved to disk and expires when the process exits. Values above `$5.00` are **rejected** — unattended signing is meant for per-call API prices, and a wide ceiling would let a compromised 402 server drain the wallet without a single prompt. Unattended mainnet calls with either `--yes` or `--max-auto` require `--expect-pay-to`, `--expect-asset` and an exact `--expect-amount`. Set them from an independent trusted quote. Both flags use the $5 cap; larger payments prompt.
 
@@ -161,12 +184,18 @@ stellar keys public-key <identity-name>
 
 ### Secret handling guarantees
 
-The signing key is loaded from `.stellar-secret` (mode 600) or a Stellar CLI identity by `scripts/src/secret.ts` and passed as a function argument to `scripts/src/stellar-signer.ts`. The secret is:
+The signing key is loaded from `.stellar-secret` (mode 600) or a Stellar CLI identity by `scripts/src/secret.ts`. Where it is used depends on the command:
+
+- **Full transaction signature, then submit:** `send-raw`, `send-payment`, `bridge` (through `send-payment`), `swap-xlm-to-usdc`, `add-trustline`, and `onboard --setup` / `--swap` (through `add-trustline` and `swap-xlm-to-usdc`). Each builds a `Keypair` in its own file and signs the transaction envelope.
+- **Token transfer authorization entry only:** `pay-per-call` passes the key to `scripts/src/stellar-signer.ts`, which signs one Soroban authorization entry for the SAC transfer and never signs a transaction envelope. The fee payer submits the transaction.
+- `pay-per-call` keeps the key in its signer configuration for the lifetime of the process. When the paid call returns an asynchronous MPP Router job (HTTP 202), it builds a `Keypair` again and signs a fresh job ownership proof for each poll (polling lasts up to 10 minutes).
+- `pay-link`, `discover` and `send-payment/status.ts` do not load the key. `check-balance` loads it only to derive the public key when none is given, and does not sign.
+
+The secret is:
 
 - **Never printed** to stdout, stderr, or logs
 - **Never included** in HTTP headers, request bodies, or URLs
-- **Never returned** from any function — only the derived public key and signed XDR are returned
-- **Scoped to a single function call** — the `Keypair` object goes out of scope when `signSacTransfer()` returns
+- **Never returned** from any function. Only the derived public key, signed XDR and signed ownership proofs leave the signing code.
 
 Secret access goes through `scripts/src/secret.ts`, which validates the Stellar strkey format before returning. `STELLAR_IDENTITY` may select an existing Stellar CLI identity when `--secret-file` is not supplied; it does not carry key material.
 
@@ -195,8 +224,8 @@ This skill contacts these endpoints on its own:
 | `intentapiv4.rozo.ai` | Rozo cross-chain payment intents |
 | `horizon.stellar.org` | Stellar Horizon REST API (mainnet) |
 | `mainnet.sorobanrpc.com` | Soroban RPC (mainnet) |
-| `payments.coinbase.com` | `pay-link` inspection of Coinbase payment links / sessions (via the pay-coinbase inspector) |
-| `crypto.stripe.com` | `pay-link` inspection of Stripe Crypto Payin sessions (via the pay-stripe-crypto inspector) |
+| `payments.coinbase.com` | `pay-link` inspection of Coinbase payment links / sessions, made by the local script named in `PAY_COINBASE_INSPECTOR` (not part of this package; its behaviour is outside this skill) |
+| `crypto.stripe.com` | `pay-link` inspection of Stripe Crypto Payin sessions, made by the local script named in `PAY_STRIPE_INSPECTOR` (not part of this package; its behaviour is outside this skill) |
 
 In addition, `pay-per-call` fetches whatever 402 service URL you point it at, plus validated jobs on https://apiserver.mpprouter.dev for the same service — that is its purpose, and those destinations are chosen per call, not fixed here. Pass `--expect-pay-to` / `--expect-amount` so a malicious or misconfigured service cannot redirect the payment.
 
@@ -242,7 +271,7 @@ Client-only Stellar wallet for AI agents. Organized as a router over eight sub-s
 | `pay-per-call` | Call an x402 **or** MPP service endpoint and pay automatically (both wire formats) | "call this paid API", "summarize the doc with parallel.ai via mpprouter.dev" |
 | `send-payment` | Cross-chain USDC payout via Rozo | "pay 0x... on base", "transfer usdc to <addr>" |
 | `send-raw` | One Stellar Classic payment, exactly as specified (address + asset + amount + memo). Creates nothing. | "pay this deposit address with memo X", "fund this invoice", "submit the Stellar leg" |
-| `pay-link` | Inspect a Coinbase / Stripe Crypto / Rozo Intent payment link, run it through a policy layer, then pay it. Read-only `inspect` always available. | "inspect this payment link", "pay this coinbase link", "what is this invoice", "check before paying" |
+| `pay-link` | Inspect a Coinbase / Stripe Crypto / Rozo Intent payment link and run it through a policy layer. `pay` records a dry-run entry in a local ledger; this release never signs or submits. Coinbase and Stripe inspection runs the local inspector script named by `PAY_COINBASE_INSPECTOR` / `PAY_STRIPE_INSPECTOR`. | "inspect this payment link", "pay this coinbase link", "what is this invoice", "check before paying" |
 | `bridge` | Move your own USDC Stellar→other chain | "bridge to base", "deposit usdc onto ethereum" |
 
 Each sub-skill has its own `SKILL.md` and `run.ts` in `skills/<name>/`.

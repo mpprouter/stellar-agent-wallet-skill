@@ -12,6 +12,7 @@
  */
 
 import { main as sendPaymentMain, type CmdArgs } from "../send-payment/run.js";
+import { takeSwitch, type SwitchValues } from "../../scripts/src/cli-switch.js";
 
 type Chain = "ethereum" | "arbitrum" | "base" | "bsc" | "polygon" | "solana";
 
@@ -36,14 +37,20 @@ interface CliArgs {
 function parseArgs(): CliArgs {
   const argv = process.argv.slice(2);
   const a: CliArgs = { token: "USDC", yes: false };
+  const switches: SwitchValues = new Map();
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
+    const last = takeSwitch(argv, i, ["--yes", "-y"], switches);
+    if (last !== undefined) {
+      a.yes = switches.get("--yes")!;
+      i = last;
+      continue;
+    }
     if (k === "--chain") a.chain = argv[++i] as Chain;
     else if (k === "--amount") a.amount = argv[++i];
     else if (k === "--my-address") a.myAddress = argv[++i];
     else if (k === "--max-source") a.maxSource = argv[++i];
     else if (k === "--token") a.token = argv[++i] as "USDC" | "USDT";
-    else if (k === "--yes" || k === "-y") a.yes = true;
   }
   return a;
 }

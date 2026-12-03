@@ -1,6 +1,6 @@
 ---
 name: pay-link
-description: Inspect a payment link from a known provider (Coinbase payment link or payment session, Stripe Crypto Payin, Rozo Intent checkout) and, if a policy layer allows it, pay it. Read-only inspection always runs first and returns one unified JSON shape regardless of provider. Triggers on "inspect this payment link", "what is this invoice", "pay this coinbase link", "pay this stripe crypto link", "pay this rozo checkout", "check before paying". Refuses any URL outside three whitelisted shapes — there is no generic URL fetcher here by design.
+description: Inspect a payment link from a known provider (Coinbase payment link or payment session, Stripe Crypto Payin, Rozo Intent checkout) and run it through a policy layer. `pay` records a dry-run entry in a local ledger file; this release never signs or submits. Coinbase and Stripe inspection runs the local inspector script named by the PAY_COINBASE_INSPECTOR or PAY_STRIPE_INSPECTOR environment variable. Read-only inspection always runs first and returns one unified JSON shape regardless of provider. Triggers on "inspect this payment link", "what is this invoice", "pay this coinbase link", "pay this stripe crypto link", "pay this rozo checkout", "check before paying". Refuses any URL outside three whitelisted shapes. There is no generic URL fetcher here by design.
 ---
 
 # pay-link
@@ -11,7 +11,7 @@ Two commands over three providers:
 # always safe, never signs anything
 ./node_modules/.bin/tsx skills/pay-link/run.ts inspect <url> [--json]
 
-# runs inspect, then the policy layer, then (optionally) execution
+# runs inspect, then the policy layer, then records a dry run (never signs)
 ./node_modules/.bin/tsx skills/pay-link/run.ts pay <url> [--confirm <digest>] [--max-auto 1]
 ```
 
@@ -130,8 +130,9 @@ a confirmation. So does any `high`-severity risk, and any amount above
 
 ### Blacklist check
 
-Deposit addresses are matched against `scripts/src/pay-link/blacklist.ts`, which
-mirrors the compromised-wallet table in the operator's `CLAUDE.md`. The check
+Deposit addresses are matched against `scripts/src/pay-link/blacklist.ts`, a
+fixed snapshot of known compromised wallets shipped with this package. It is
+not synced with any other list and is not complete. The check
 runs **twice**: once at inspect time (as a `high` risk) and again in the policy
 layer (as a hard refusal), so a caller who only ever runs `inspect` still sees
 it. Only public addresses live in that file — no key material, ever. Messages
@@ -194,6 +195,10 @@ means calling each provider's own already-audited pay script — this skill will
 never reimplement signing.
 
 ## Testing
+
+The test suites live in the source repository
+(https://github.com/mpprouter/stellar-agent-wallet-skill) and are not included
+in the installed package. From a clone of that repository:
 
 ```bash
 npm run test:pay-link          # both suites, fixture-driven, no network

@@ -87,6 +87,7 @@ Reads from Horizon (Classic balances + reserves) and Soroban RPC (SAC balance vi
 - Idempotent — safe to re-run.
 - Uses mainnet Circle issuer on pubnet (`GA5Z...KZVN`), testnet issuer on testnet.
 - Costs one subentry (+0.5 XLM min balance).
+- Signs and submits immediately, with no confirmation prompt, on mainnet and testnet. Network fee is about 100 stroops. If you want a prompt first, use `onboard --setup` instead.
 - SAC-only users don't strictly need this, but any Classic USDC operation does.
 
 ### swap XLM → USDC

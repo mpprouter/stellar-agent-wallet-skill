@@ -31,6 +31,7 @@ import {
 import * as readline from "node:readline/promises";
 import { parseBase, type BaseConfig } from "../../scripts/src/cli-config.js";
 import { loadSecretFromBase } from "../../scripts/src/secret.js";
+import { takeSwitch, type SwitchValues } from "../../scripts/src/cli-switch.js";
 
 const USDC_ISSUERS: Record<string, string> = {
   testnet: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
@@ -53,14 +54,21 @@ interface RunInputs {
   args: SwapArgs;
 }
 
-function parseCmdArgs(rest: string[]): SwapArgs {
+export function parseCmdArgs(rest: string[]): SwapArgs {
   let mode: "xlm" | "usdc" | null = null;
   let amount: string | null = null;
   let slippage = 0.01;
   let yes = false;
+  const switches: SwitchValues = new Map();
 
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
+    const last = takeSwitch(rest, i, ["--yes", "-y"], switches);
+    if (last !== undefined) {
+      yes = switches.get("--yes")!;
+      i = last;
+      continue;
+    }
     if (a === "--xlm") {
       mode = "xlm";
       amount = rest[++i];
@@ -69,8 +77,6 @@ function parseCmdArgs(rest: string[]): SwapArgs {
       amount = rest[++i];
     } else if (a === "--slippage") {
       slippage = Number(rest[++i]);
-    } else if (a === "--yes" || a === "-y") {
-      yes = true;
     } else if (!a.startsWith("--") && !amount) {
       mode = "xlm";
       amount = a;
