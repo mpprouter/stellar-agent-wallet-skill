@@ -14,6 +14,7 @@ import { parseCmdArgs as parsePayPerCall } from "../skills/pay-per-call/args.js"
 import { parseCmdArgs as parseSwap } from "../skills/check-balance/swap-xlm-to-usdc.js";
 import { parseCmdArgs as parseSendPayment } from "../skills/send-payment/run.js";
 import { parseCmdArgs as parseSendRaw } from "../skills/send-raw/run.js";
+import { parseYes, confirmMainnetTrustline } from "../skills/check-balance/add-trustline.js";
 
 const YES = ["--yes", "-y"] as const;
 
@@ -132,6 +133,7 @@ for (const [script, args] of [
   ["skills/onboard/run.ts", ["--i-know=nope"]],
   ["skills/bridge/run.ts", ["--chain", "base", "--amount", "1", "--my-address", "0x0", "--yes=maybe"]],
   ["skills/send-raw/run.ts", [...raw, "--yes=maybe"]],
+  ["skills/check-balance/add-trustline.ts", ["--network", "pubnet", "--yes=maybe"]],
 ] as const) {
   const r = spawnSync(process.execPath, ["--import", "tsx", script, ...args, "--secret-file", missingSecret], {
     cwd: join(dirname(fileURLToPath(import.meta.url)), ".."),
@@ -145,4 +147,34 @@ for (const [script, args] of [
   assert.doesNotMatch(r.stderr, new RegExp(missingSecret), `${script} reached the key loader`);
 }
 
-console.log("Approval flag checks passed.");
+// add-trustline mainnet gate (1.8.18).
+async function trustlineGate(): Promise<void> {
+  assert.equal(parseYes([]), false);
+  assert.equal(parseYes(["--yes"]), true);
+  assert.equal(parseYes(["-y"]), true);
+  for (const w of ["false", "no", "off"]) {
+    assert.equal(parseYes(["--yes", w]), false, w);
+    assert.equal(parseYes([`--yes=${w}`]), false, w);
+  }
+  assert.throws(() => parseYes(["--yes=maybe"]));
+  assert.throws(() => parseYes(["--yes", "0"]), /Unknown argument: 0/);
+  assert.throws(() => parseYes(["--force"]), /Unknown argument/);
+  let asked = 0;
+  const ask = (answer: string) => async () => { asked++; return answer; };
+  assert.equal(await confirmMainnetTrustline(true, false, ask("no")), true);
+  assert.equal(asked, 0, "--yes never asks");
+  assert.equal(await confirmMainnetTrustline(false, false, ask("yes")), false);
+  assert.equal(asked, 0, "no terminal: refused without asking");
+  assert.equal(await confirmMainnetTrustline(false, true, ask(" YES ")), true);
+  for (const a of ["", "y", "no", "yes please"]) {
+    assert.equal(await confirmMainnetTrustline(false, true, ask(a)), false, a);
+  }
+}
+
+trustlineGate().then(
+  () => console.log("Approval flag checks passed."),
+  (err) => {
+    console.error(err);
+    process.exit(1);
+  },
+);

@@ -1,5 +1,9 @@
 # Stellar Agentic Wallet changelog
 
+## 1.8.18
+
+`add-trustline` now asks for confirmation before signing on mainnet. `--yes` skips the prompt; without a terminal and without `--yes` it stops before signing. Unknown arguments are rejected before the key is loaded. Testnet and `onboard --setup` are unchanged.
+
 ## 1.8.17
 
 Read an explicit negative approval value (`--yes false`, `--yes=no`, `--yes off`) as not approved instead of approved, reject unrecognised `--yes=<value>` and conflicting values, and apply the same rule to onboard's `--setup` and `--i-know`. Document pay-link's local ledger and inspector scripts, where each command signs, add-trustline's unprompted mainnet submission, and what refund receipt verification proves.
