@@ -16,7 +16,8 @@
  * Exit code: 0 on success, non-zero on any failure.
  */
 
-import { parse402 } from "./src/pay-engine.js";
+import { rejects } from "node:assert/strict";
+import { buildRetryHeaders, parse402 } from "./src/pay-engine.js";
 import { encodeX402Header, wrapX402 } from "./src/x402.js";
 
 function assert(cond: boolean, msg: string) {
@@ -227,6 +228,18 @@ async function main() {
     threw!.message.includes("areFeesSponsored"),
     "error names areFeesSponsored so the user can act on it",
   );
+
+  const omitted = JSON.parse(Buffer.from(unsponsored, "base64").toString());
+  delete omitted.accepts[0].extra;
+  const parsedLegacy = await parse402(new Response(JSON.stringify(omitted), {status: 402}));
+  assert(parsedLegacy?.dialect === "x402", "omitted JSON challenge may omit sponsorship");
+  for (const invalid of [false, "false", 0, null]) {
+    const changed = {...omitted.accepts[0], extra: {areFeesSponsored: invalid}};
+    await rejects(buildRetryHeaders({
+      challenge: {...parsedLegacy!, accepted: changed},
+      signerConfig: {network: "testnet", secret: "", rpcUrl: "https://invalid.test"},
+    }), /areFeesSponsored/, "incompatible declaration rejected before signer initialization");
+  }
 
   // 7. Garbage headers degrade to null, not a crash.
   console.log("[x402-smoke] malformed input");
