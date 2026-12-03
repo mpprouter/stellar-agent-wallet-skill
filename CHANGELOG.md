@@ -1,5 +1,9 @@
 # Changelog — Stellar Agentic Wallet
 
+## 1.8.13
+
+Declare the wallet generator’s exclusive, owner-only secret-file write and document the optional x402 sponsorship field.
+
 ## 1.8.12
 
 Limit wallet setup, balance and catalog discovery to explicit Stellar or MPP requests. Discovery alone never authorizes paid invocation. Both unattended pay-per-call paths emit an audit marker after credential signing, with only the mode and no wallet or payment details.

@@ -1,5 +1,8 @@
 # Why sponsored mode is the only cross-compatible path
 
+For Stellar x402, the client accepts an omitted `extra.areFeesSponsored` for compatibility and rejects an explicit `false`. It always builds sponsored authorization entries on this path. Omitting the flag does not authorize the client to sign a fee-paying transaction.
+
+
 ## The constraint
 
 Both `@stellar/mpp` charge mode and x402 Stellar exact support paying for SAC transfers. But only **one** code path produces a transaction XDR that works for both:

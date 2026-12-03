@@ -14,13 +14,18 @@ description: >
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.12
+  version: 1.8.13
   license: MIT
   runtime: node
   minimum_node_version: "22"
   permissions:
     network: Stellar RPC and Horizon, MPP Router, Rozo and the requested paid service. Service discovery queries the MPP Router catalog to locate a paid API and its expected terms.
-    filesystem: Reads a selected wallet or local skill wallet and can write a receipt on request.
+    filesystem: >-
+      Reads the selected wallet file, local skill wallet, or Stellar CLI identity.
+      When the user requests wallet creation, writes a new plaintext signing key to
+      ./.stellar-secret or the path selected with --out, using exclusive creation
+      and owner-only mode 0600. An existing destination is refused. Can write a
+      payment receipt on request.
     subprocess: Invokes the Stellar CLI for a selected identity and Git to check wallet file ignore status.
     spending: Signs approved transfers and restricted MPP Router job ownership proofs.
   homepage: https://www.mpprouter.dev/
