@@ -178,7 +178,7 @@ export function normaliseCoinbase(raw: any, url: string, reference: string): Uni
         deposit_address: str(r?.address) ?? undefined,
         deposit_memo: str(r?.memo) ?? undefined,
       }))
-    : [{ chain: "base", token: "USDC" }]; // Coinbase settles the escrow leg on Base USDC.
+    : [];
 
   return finish({
     provider: "coinbase",

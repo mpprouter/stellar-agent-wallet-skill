@@ -1,5 +1,9 @@
 # Stellar Agentic Wallet changelog
 
+## 1.8.15
+
+Require provider-supplied Coinbase rails and reject structurally invalid local spend ledgers.
+
 ## 1.8.14
 
 Validate the sponsorship declaration before signing and correct the sponsored signing recipe. Legacy challenges may omit the declaration.

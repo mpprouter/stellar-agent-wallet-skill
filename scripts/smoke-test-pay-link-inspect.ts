@@ -67,6 +67,11 @@ function load(provider: any, file: string, url: string, ref: string): UnifiedIns
   return normaliseFor(provider, loadFixture(join(FIX, file)), url, ref);
 }
 const cb = load("coinbase", "coinbase-payable.json", "https://payments.coinbase.com/payment-links/pl_abc", "pl_abc");
+for (const rails of [undefined, null, {}, []]) {
+  const invoice = normaliseFor("coinbase", {derived: {rails}}, "u", "pl_fixture");
+  assert(invoice.rails.length === 0 && invoice.risks.some(r => r.code === "no_rails"),
+    "absent, empty or malformed Coinbase rails stay unknown");
+}
 const st = load("stripe-crypto", "stripe-payable.json", "https://crypto.stripe.com/pay/cs_abc", "cs_abc");
 const rz = load("rozo-intent", "rozo-unpaid.json", "https://invoice.rozo.ai/checkout?id=pay_abc123", "pay_abc123");
 
