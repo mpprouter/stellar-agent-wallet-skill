@@ -189,6 +189,12 @@ export async function buildRetryHeaders(params: {
 }): Promise<Headers> {
   const { challenge, signerConfig, baseHeaders } = params;
 
+  if (challenge.dialect === "x402") {
+    const accepted = challenge.accepted ?? (challenge.raw as any)?.accepts?.[0];
+    if (!accepted) throw new Error("Missing accepted x402 payment requirement.");
+    assertSponsored(accepted);
+  }
+
   const signed = await signSacTransfer(signerConfig, {
     assetSac: challenge.asset,
     payTo: challenge.payTo,
