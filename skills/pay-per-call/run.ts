@@ -14,7 +14,7 @@
  * Base flags: --secret-file, --network, --rpc-url (see cli-config.ts)
  */
 
-import { trustedJobTarget, validateUnattendedPayment } from "../../scripts/src/pay-per-call-policy.js";
+import { MAX_AUTO_CEILING_USD, trustedJobTarget, validateUnattendedPayment } from "../../scripts/src/pay-per-call-policy.js";
 import {
   parse402,
   buildRetryHeaders,
@@ -56,15 +56,7 @@ interface CmdArgs {
   expectAmountTolerance?: number;
 }
 
-/**
- * Hard upper bound on the session-only `--max-auto` ceiling, in USD.
- *
- * Unattended signing is a convenience for scripted pipelines paying
- * per-call API prices (fractions of a cent to a few cents). Anything
- * approaching real money should cost a human confirmation, so the flag
- * refuses values above this cap rather than silently honouring them.
- */
-export const MAX_AUTO_CEILING_USD = 5;
+export { MAX_AUTO_CEILING_USD };
 
 function parseCmdArgs(rest: string[]): CmdArgs {
   const a: CmdArgs = { method: "GET", json: false, yes: false };

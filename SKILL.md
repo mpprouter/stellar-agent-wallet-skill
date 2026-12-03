@@ -14,14 +14,14 @@ description: >
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.10
+  version: 1.8.11
   license: MIT
   runtime: node
   minimum_node_version: "22"
   permissions:
-    network: Stellar RPC and Horizon, MPP Router, Rozo and the requested paid service.
+    network: Stellar RPC and Horizon, MPP Router, Rozo and the requested paid service. Service discovery queries the MPP Router catalog to locate a paid API and its expected terms.
     filesystem: Reads a selected wallet or local skill wallet and can write a receipt on request.
-    subprocess: Invokes the Stellar CLI for explicitly selected identities.
+    subprocess: Invokes the Stellar CLI for a selected identity and Git to check wallet file ignore status.
     spending: Signs approved transfers and restricted MPP Router job ownership proofs.
   homepage: https://www.mpprouter.dev/
   repository: https://github.com/mpprouter/stellar-agent-wallet-skill
@@ -131,7 +131,7 @@ This skill is a **Stellar wallet**. It signs on-chain transactions using a priva
 
 **Never paste your secret into any UI or chat you do not fully control.** Keep it in the secret file only.
 
-**Every mainnet spend prompts before signing — do not bypass this.** `send-payment` and `bridge` always prompt (unless `--yes`, which should never be used on mainnet without independently verifying the transaction). `pay-per-call` prompts before every mainnet payment with no persistent autopay — confirmation is required for every call.
+**Every mainnet spend prompts before signing — do not bypass this.** `send-payment` and `bridge` always prompt (unless `--yes` and a sufficient `--max-source` of at most $5 were set for a matching cross-chain quote). `pay-per-call` prompts before every mainnet payment with no persistent autopay — confirmation is required for every call.
 
 **Session-only automation with `--max-auto`, capped at $5.00:** For scripted pipelines, pass `--max-auto <USD>` to skip the prompt for payments at or below that amount within the current process only. This setting is never saved to disk and expires when the process exits. Values above `$5.00` are **rejected** — unattended signing is meant for per-call API prices, and a wide ceiling would let a compromised 402 server drain the wallet without a single prompt. Unattended mainnet calls with either `--yes` or `--max-auto` require `--expect-pay-to`, `--expect-asset` and an exact `--expect-amount`. Set them from an independent trusted quote. Both flags use the $5 cap; larger payments prompt.
 
@@ -141,24 +141,13 @@ See `references/mainnet-checklist.md` before pointing this at real money.
 
 ### Credential loading order
 
-The signing key is resolved in this order — explicit always wins:
+Use `--identity <name>` for a configured Stellar CLI identity or `--secret-file <path>` for an exact owner-only regular file. A missing or unreadable explicit source stops the command.
 
-1. `--identity <name>` → Stellar CLI identity (recommended for shared machines)
-2. `--secret-file <path>` → explicit file path
-3. Default file `.stellar-secret` in the working directory
-4. `~/.stellar-agent-wallet/.stellar-secret` — this skill's own location, which does not move when the plugin version changes
-5. A `.stellar-secret` left in an **older install of this skill** (`.../stellar-agent-wallet/<older version>/`), newest version first
-6. Only when you named a path with `--secret-file`: `STELLAR_SECRET` (or legacy aliases) in `.env.prod` then `.env` in that directory
+Without either flag, an existing `STELLAR_IDENTITY` setting selects that CLI identity. Otherwise, the wallet checks `.stellar-secret` in the working directory and then `~/.stellar-agent-wallet/.stellar-secret`. It reads no sibling install directory. To use a wallet left by an earlier install, pass its exact file with `--secret-file /path/to/older/install/.stellar-secret`.
 
-Steps 3-5 are searched only when no path was named; steps 1, 2 and 6 need you to name one. Whenever a payment is about to be signed from anything other than the working-directory default, the path it came from is printed first.
+For a legacy dotenv wallet, explicitly name its `.env` or `.env.prod` file with `--secret-file`. The wallet accepts a recognized Stellar key entry and checks owner-only permissions. It never substitutes a nearby dotenv file for a missing key file. Existing wallet files stay in place.
 
-**`.env` files are read only from a directory you name.** They are your files and routinely hold credentials for unrelated things, so an unnamed default directory is not treated as an invitation to read whatever secrets happen to sit there. Point at one explicitly with `--secret-file <path>` if that is where your key lives.
-
-**Prefer `~/.stellar-agent-wallet/.stellar-secret` over the working-directory default.** When you follow the documented commands the working directory is the versioned plugin install (`.../stellar-agent-wallet/1.8.3/`), and the next version is a sibling directory. A wallet generated there is still found after an upgrade (step 5), but it stays tied to a version you have moved off. A Stellar CLI identity (`--identity`) is unaffected either way.
-
-**Discovery never moves or deletes anything.** A wallet found in an older install is read where it lies and its path is printed, so you can copy it yourself if you want to. This skill does not relocate, rewrite or remove a key file on your behalf.
-
-**Keep main-wallet secrets out of `.env` files in this directory.** The fallback exists for legacy compatibility; prefer an explicit `--secret-file` or `--identity` so the credential source is always unambiguous. Check which public key is active before funding:
+Check which public key is active before funding:
 
 ```bash
 ./node_modules/.bin/tsx scripts/generate-keypair.ts --show-public   # or
@@ -176,7 +165,7 @@ The signing key is loaded from `.stellar-secret` (mode 600) or a Stellar CLI ide
 
 Secret access goes through `scripts/src/secret.ts`, which validates the Stellar strkey format before returning. `STELLAR_IDENTITY` may select an existing Stellar CLI identity when `--secret-file` is not supplied; it does not carry key material.
 
-**What these guarantees do *not* cover: the key is stored in plaintext.** Both non-identity sources — the `.stellar-secret` file (mode 600) and the `STELLAR_SECRET` / `STELLAR_PRIVATE_KEY` dotenv fallback — are unencrypted. Nothing above prevents the wallet from being drained by anyone who can read that file: a backup, a synced folder, a shared machine, a leaked CI artifact, or another process running as the same user. Mode 600 limits *who* can read it, not *what happens* once they do.
+**What these guarantees do *not* cover: the key is stored in plaintext.** Both non-identity sources — the `.stellar-secret` file (mode 600) and the `STELLAR_SECRET` / `STELLAR_PRIVATE_KEY` explicit dotenv file — are unencrypted. Nothing above prevents the wallet from being drained by anyone who can read that file: a backup, a synced folder, a shared machine, a leaked CI artifact, or another process running as the same user. Mode 600 limits *who* can read it, not *what happens* once they do.
 
 Because of that, every command prints a one-line reminder on stderr when it loads a plaintext key:
 
@@ -221,7 +210,7 @@ Automated scanners will flag the following. These are intentional design choices
 | `--max-auto` session limit | Allows scripted pipelines to run without per-call prompts | Hard-capped at $5.00; keep it far lower; requires exact recipient, asset and amount expectations; expires on process exit, never persisted |
 | Signs from 402 challenge fields | The payment target is supplied by the server | Always pass `--expect-pay-to`/`--expect-amount`/`--expect-asset` to validate before signing |
 | Private key access | This is a wallet — signing requires the key | Use a dedicated hot wallet with a small balance; never connect a primary account |
-| Dotenv fallback | Legacy compatibility for `STELLAR_SECRET` in `.env` | Use explicit `--secret-file` or `--identity`; keep main wallet secrets out of `.env` |
+| Explicit dotenv input | Legacy compatibility for `STELLAR_SECRET` in `.env` | Use explicit `--secret-file` or `--identity`; keep main wallet secrets out of `.env` |
 
 ### Untrusted tool output
 
@@ -478,7 +467,7 @@ Every command accepts the same base flags:
 - Server-side 402 handlers (use `@stellar/mpp/charge/server`)
 - Channel-mode payments (off-chain commitments — use `@stellar/mpp/channel/client` directly if you need them)
 - Non-Stellar payment origination (if paying FROM EVM, use a different skill)
-- Key management beyond `.env` files (for production-grade, bring your own KMS)
+- Managed key storage (for production-grade, bring your own KMS)
 - Channel / trustline destruction (do that by hand — destructive ops not automated)
 
 ## References

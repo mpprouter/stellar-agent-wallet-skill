@@ -18,6 +18,7 @@
  * NOTE: Rozo operates on mainnet only. --network testnet will error.
  */
 
+import { MAX_AUTO_CEILING_USD } from "../../scripts/src/pay-per-call-policy.js";
 import * as readline from "node:readline/promises";
 import { createPayment } from "../../scripts/src/rozo-client.js";
 import type { RozoCreateRequest } from "../../scripts/src/rozo-client.js";
@@ -76,6 +77,7 @@ export interface CmdArgs {
   memo?: string;
   json: boolean;
   yes: boolean;
+  maxSource?: string;
   orderId?: string;
   title?: string;
   description?: string;
@@ -95,6 +97,7 @@ function parseCmdArgs(rest: string[]): CmdArgs {
     else if (k === "--chain") a.chain = rest[++i].toLowerCase() as Chain;
     else if (k === "--token") a.token = rest[++i].toUpperCase() as "USDC" | "USDT";
     else if (k === "--amount") a.amount = rest[++i];
+    else if (k === "--max-source") a.maxSource = rest[++i];
     else if (k === "--memo") a.memo = rest[++i];
     else if (k === "--order-id") a.orderId = rest[++i];
     else if (k === "--title") a.title = rest[++i];
@@ -119,7 +122,12 @@ function validateAmount(args: CmdArgs) {
     throw new Error(`${token} payout is not supported on ${args.chain}. Use USDC.`);
   }
 
-  const amount = parseFloat(args.amount);
+  if (!/^\d+(?:\.\d{1,2}0*)?$/.test(args.amount)) throw new Error("Expected a USD amount with at most two decimal places.");
+  if (args.maxSource !== undefined && (!/^\d+(?:\.\d{1,7})?$/.test(args.maxSource) ||
+      !(Number(args.maxSource) > 0 && Number(args.maxSource) <= MAX_AUTO_CEILING_USD))) {
+    throw new Error(`--max-source must be a positive USDC amount up to ${MAX_AUTO_CEILING_USD}.`);
+  }
+  const amount = Number(args.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
     throw new Error(`Invalid amount: ${args.amount}`);
   }
@@ -135,6 +143,26 @@ function validateAmount(args: CmdArgs) {
     amount: amount.toFixed(2),
     memo: args.memo,
   };
+}
+
+export function canFundWithoutPrompt(totalSource: string, args: Pick<CmdArgs, "yes" | "maxSource">): boolean {
+  const maximum = Number(args.maxSource);
+  const total = Number(totalSource);
+  return args.yes && total > 0 && total <= maximum && maximum <= MAX_AUTO_CEILING_USD;
+}
+
+export function assertQuotedRoute(intent: Awaited<ReturnType<typeof createPayment>>, v: ReturnType<typeof validateAmount>): void {
+  const target = intent.destination;
+  const evmAddress = /^0x[0-9a-fA-F]{40}$/.test(v.to);
+  const sameReceiver = evmAddress ? target.receiverAddress?.toLowerCase() === v.to.toLowerCase() :
+    target.receiverAddress === v.to;
+  if (!sameReceiver || String(target.chainId) !== String(v.chainId) ||
+      target.tokenSymbol !== v.token || Number(target.amount) !== Number(v.amount) ||
+      (target.receiverMemo || "") !== (v.memo || "") || String(intent.source.chainId) !== String(CHAIN_IDS.stellar) ||
+      intent.source.tokenSymbol !== "USDC" || !/^\d+(?:\.\d{1,7})?$/.test(intent.source.amount) ||
+      !(Number(intent.source.amount) > 0)) {
+    throw new Error("Intent does not match the approved route and amount. Funding stopped.");
+  }
 }
 
 function resolveInputs(externalArgs?: CmdArgs): RunInputs {
@@ -208,6 +236,8 @@ async function runSendFlow(inputs: RunInputs): Promise<void> {
   console.log("Creating Rozo payment intent...");
   const intent = await createPayment(body);
 
+  assertQuotedRoute(intent, v);
+
   const fee = intent.source.fee ?? "0";
   const totalSource = intent.source.amount;
 
@@ -233,7 +263,7 @@ async function runSendFlow(inputs: RunInputs): Promise<void> {
     console.log(JSON.stringify(intent, null, 2));
   }
 
-  if (!args.yes) {
+  if (!canFundWithoutPrompt(totalSource, args)) {
     console.log("");
     const ok = await confirm(
       `Send ${totalSource} USDC from your Stellar wallet to the deposit address above? (yes/no) `,

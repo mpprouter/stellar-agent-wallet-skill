@@ -28,11 +28,7 @@ not, prints the exact command to fix each gap.
 
 Run in order; the first failure is the one the user should fix first.
 
-1. **Secret resolvable.** Reads from `--identity <name>` or `--secret-file`
-   (default `.stellar-secret`), falling back to `.env.prod` then `.env` only
-   when a secret file is missing. Only
-   recognises these env keys, all validated against the Stellar strkey
-   format `S[A-Z0-9]{55}`:
+1. **Secret resolvable.** Select a Stellar CLI identity or a specific owner-only regular file. Without a selection the wallet uses the configured identity, working-directory wallet or dedicated wallet file. For an older wallet, select its exact file. Only explicitly named `.env` or `.env.prod` files are parsed as dotenv, using these entries:
    - `STELLAR_SECRET` (preferred)
    - `STELLAR_SECRET_KEY`, `STELLAR_PRIVATE_KEY`, `STELLAR_PRIVATE` (legacy)
 
