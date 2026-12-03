@@ -8,13 +8,13 @@ description: >
   or back to Stellar via Rozo. Client-only, sponsored mode, testnet and mainnet.
   Explains which Rozo payment currencies are available through Stellar, hosted Checkout, or a route-specific API.
   Triggers on "stellar wallet", "pay per call stellar", "x402 stellar",
-  "mpprouter", "check stellar balance", "swap xlm to usdc", "add usdc trustline",
+  "find Stellar-paid services on MPP Router", "check stellar balance", "swap xlm to usdc", "add usdc trustline",
   "bridge from stellar", "send usdc cross-chain", "pay this deposit address with
   memo", "fund this invoice on stellar", "pay for api with stellar", or when the
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.11
+  version: 1.8.12
   license: MIT
   runtime: node
   minimum_node_version: "22"
@@ -218,8 +218,8 @@ Client-only Stellar wallet for AI agents. Organized as a router over five sub-sk
 
 | Command | What it does | When it triggers |
 |---|---|---|
-| `onboard` | Wallet readiness check: secret, XLM, trustline, USDC. Optional `--setup` to add trustline; `--swap N` to swap XLM→USDC | "onboard", "set up wallet", "am I ready to pay", "first time" |
-| `check-balance` | Check USDC/XLM, add trustline, swap XLM→USDC | "check balance", "add trustline", "swap xlm" |
+| `onboard` | Wallet readiness check: secret, XLM, trustline, USDC. Optional `--setup` to add trustline; `--swap N` to swap XLM→USDC | "set up my Stellar wallet", "is my Stellar wallet ready to pay?" |
+| `check-balance` | Check USDC/XLM, add trustline, swap XLM→USDC | "check my Stellar balance", "add a Stellar USDC trustline", "swap XLM" |
 | `discover` | List paid services on MPP Router catalog | "list mpp services", "find API for X via mpprouter" |
 | `pay-per-call` | Call an x402 **or** MPP service endpoint and pay automatically (both wire formats) | "call this paid API", "summarize the doc with parallel.ai via mpprouter.dev" |
 | `send-payment` | Cross-chain USDC payout via Rozo | "pay 0x... on base", "transfer usdc to <addr>" |
@@ -230,7 +230,7 @@ Each sub-skill has its own `SKILL.md` and `run.ts` in `skills/<name>/`.
 
 ## How to use
 
-On a fresh machine, work top-down. Each step reads the sub-skill's
+When the user requests setup of this Stellar wallet, work top-down. Each step reads the sub-skill's
 `SKILL.md` before running its script.
 
 1. **`onboard`** — read `skills/onboard/SKILL.md`, then run it. Confirms
@@ -292,19 +292,9 @@ the merchant response body.
 
 ## When to reach for Discover
 
-Use `discover-mpprouter` when your agent needs to find an existing MPP-enabled or x402 service instead of building or hardcoding an integration from scratch.
+Use `discover-mpprouter` only when the user asks to find or list paid services on MPP Router, or to find an API they can pay for with Stellar. Fetch the published catalog and return the relevant matches and prices. Listing services grants no authority to call a provider or pay.
 
-Good fit when the task maps to a common capability — AI inference, web search, data lookup, web automation, storage, scraping, or chat completions — and the agent wants a live endpoint it can call right away.
-
-**Check Discover first** when you suspect the capability may already exist in the MPP ecosystem. The catalog at `apiserver.mpprouter.dev/v1/services/catalog` is the authoritative live list:
-
-- Do not cache it
-- Do not hardcode service paths
-- Do not fall back to scraping or writing your own HTTP client when a catalog entry already exists
-
-A single `GET` reveals which services are live, their prices, and their `public_path` — everything needed to hand off to `pay-per-call`.
-
-**Rule of thumb:** if the user asks for a capability and you don't already know a matching API by name, Discover first — build second.
+For a general request to search, summarize, build, or check a balance, stay in the existing workflow. If the user’s intended wallet or payment network is unclear, clarify before loading a wallet or contacting the catalog.
 
 ## When to reach for Bridge
 
@@ -326,7 +316,7 @@ Rozo handles routing, liquidity, and settlement in one POST.
 
 ## When to reach for Pay-Per-Call
 
-Use `pay-per-call` whenever an HTTP endpoint returns `402 Payment Required` — whether it's an x402 facilitator or an MPP Router service charge. One sub-skill, both wire formats, same underlying key.
+Use `pay-per-call` when the user has requested a paid API call with this Stellar wallet. If an ordinary request returns HTTP 402, report the price and obtain the user’s payment intent before invoking the wallet.
 
 The script parses both 402 dialects:
 
@@ -366,9 +356,9 @@ For an x402 facilitator, the same command works — the only difference is which
 
 When triggered, read the user's intent and dispatch:
 
-1. **Parse intent keywords first.** The sub-skill descriptions contain explicit trigger words — match them literally before inferring.
+1. **Confirm scope.** Route only an explicit Stellar wallet operation or a request for Stellar-paid API discovery or use. Clarify ambiguous requests before accessing files or the network.
 2. **Chain sub-skills if needed.** Common chains:
-   - `discover-mpprouter` → `pay-per-call`
+   - `discover-mpprouter` → `pay-per-call` only when the user has requested the paid call
    - `stellar-balance` → `send-payment` (preflight balance check)
    - `stellar-balance` → `bridge` (same)
 3. **On ambiguity, ask.** Don't guess between `send-payment` (pay someone else) and `bridge` (pay yourself) — ask whose address it is.

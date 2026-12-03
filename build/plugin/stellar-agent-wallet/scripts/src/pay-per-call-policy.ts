@@ -1,5 +1,11 @@
 export const MAX_AUTO_CEILING_USD = 5;
 
+export function unattendedMode(amount: number, yes: boolean, maxAuto?: number): "--yes" | "--max-auto" | undefined {
+  if (!(amount > 0 && amount <= MAX_AUTO_CEILING_USD) || (maxAuto !== undefined && !(amount <= maxAuto))) return;
+  if (yes) return "--yes";
+  if (maxAuto !== undefined) return "--max-auto";
+}
+
 // Ownership proofs are specific to the MPP Router job protocol.
 const routerOrigin = "https://apiserver.mpprouter.dev";
 

@@ -1,6 +1,6 @@
 ---
 name: stellar-balance
-description: Manage a Stellar account's balance — check USDC/XLM, add a Classic USDC trustline, or swap XLM to USDC on the DEX. Stellar-only (does NOT do cross-chain balances — use the bridge skill for that). Triggers on "check balance", "how much USDC do I have", "add usdc trustline", "swap xlm to usdc", "i need usdc on stellar", "my account doesn't have usdc yet", or when the user pastes a G... address.
+description: Manage a Stellar account's balance — check USDC/XLM, add a Classic USDC trustline, or swap XLM to USDC on the DEX. Stellar-only (does NOT do cross-chain balances — use the bridge skill for that). Use when the user explicitly requests a Stellar balance, Stellar trustline, or XLM swap.
 ---
 
 # stellar-balance
@@ -19,7 +19,7 @@ Stellar account management for the wallet agent. Three scripts, one skill.
 - "how much USDC do I have on stellar" → `run.ts`
 - "add usdc trustline" / "i need usdc on stellar but have none" → `add-trustline.ts`
 - "swap xlm to usdc" / "convert my xlm to usdc" → `swap-xlm-to-usdc.ts`
-- User pastes a `G...` address with no other context → `run.ts`
+- With only an address, ask what the user wants to do before contacting a provider.
 
 ## Not for
 

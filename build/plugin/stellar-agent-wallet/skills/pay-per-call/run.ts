@@ -14,7 +14,7 @@
  * Base flags: --secret-file, --network, --rpc-url (see cli-config.ts)
  */
 
-import { MAX_AUTO_CEILING_USD, trustedJobTarget, validateUnattendedPayment } from "../../scripts/src/pay-per-call-policy.js";
+import { MAX_AUTO_CEILING_USD, trustedJobTarget, unattendedMode, validateUnattendedPayment } from "../../scripts/src/pay-per-call-policy.js";
 import {
   parse402,
   buildRetryHeaders,
@@ -167,26 +167,13 @@ async function promptConfirm(message: string): Promise<boolean> {
 async function gateMainnetPayment(opts: {
   amountUsd: number;
   humanAmount: string;
-  payTo: string;
   args: CmdArgs;
   network: "testnet" | "pubnet";
-}): Promise<void> {
-  const { amountUsd, humanAmount, payTo, args, network } = opts;
-
+}): Promise<ReturnType<typeof unattendedMode>> {
+  const { amountUsd, humanAmount, args, network } = opts;
   if (network !== "pubnet") return;
-  if (args.yes && amountUsd <= MAX_AUTO_CEILING_USD &&
-      (args.maxAutoUsd === undefined || amountUsd <= args.maxAutoUsd)) return;
-
-  if (args.maxAutoUsd !== undefined) {
-    if (amountUsd <= args.maxAutoUsd) {
-      console.error(
-        `[autopay] $${humanAmount} USDC → ${payTo} auto-signed ` +
-          `(--max-auto $${args.maxAutoUsd.toFixed(2)}, session-only, ` +
-          `no confirmation asked — drop the flag to restore prompts)`,
-      );
-      return;
-    }
-  }
+  const mode = unattendedMode(amountUsd, args.yes, args.maxAutoUsd);
+  if (mode) return mode;
 
   const ok = await promptConfirm(
     `Pay $${humanAmount} USDC on mainnet? (yes/no) `,
@@ -766,10 +753,9 @@ async function runPayFlow(inputs: RunInputs): Promise<void> {
     challenge,
     amountUsd,
   });
-  await gateMainnetPayment({
+  const mode = await gateMainnetPayment({
     amountUsd,
     humanAmount,
-    payTo: challenge.payTo,
     args,
     network: signerConfig.network,
   });
@@ -779,6 +765,7 @@ async function runPayFlow(inputs: RunInputs): Promise<void> {
     signerConfig,
     baseHeaders: init.headers,
   });
+  if (mode) console.error(`[autopay] signed mainnet API payment (${mode})`);
   res = await fetch(args.url!, { ...init, headers: retryHeaders });
 
   const receipt = res.headers.get("payment-receipt");
