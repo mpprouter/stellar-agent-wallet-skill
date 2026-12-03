@@ -40,11 +40,7 @@ With `--json` it also emits a machine-readable line for calling agents:
 REFUND_JSON {"id":"6e8eb745-...","status":"pending","statusUrl":"https://.../v1/refunds/6e8eb745-..."}
 ```
 
-Using your own HTTP client instead? Read the headers, not the body:
-
-```bash
-curl -sD - -o /dev/null "$URL" -H "Authorization: Payment $CREDENTIAL" | grep -i '^refund-'
-```
+If you use your own HTTP client, read the refund headers from the original paid response. Poll the refund status URL to follow an existing refund. A new paid request can incur another charge.
 
 The receipt URL is printed bare rather than as a runnable command: it comes
 from a header set by whatever endpoint you called, so this client validates it
@@ -183,22 +179,7 @@ VALID · GACLZFFWWJX33XEY25VNNXUG73EQDGV5KOR6M6EBNTZ3BR4DHROOQFCH
 ed25519 public key 04bc94b6b26fbddc98d76ad6de86fec9019abd53a3e678816cf3b0c7833c5ce8
 ```
 
-### Prove it is tamper-evident
-
-Change one field before verifying and the check must fail. Add this after the
-`canonical` loop and re-run:
-
-```js
-canonical.refund_amount = String(Number(canonical.refund_amount) + 1) // tamper
-```
-
-```
-INVALID · GACLZFFWWJX33XEY25VNNXUG73EQDGV5KOR6M6EBNTZ3BR4DHROOQFCH
-```
-
-One digit of one field is enough. The same holds for `refund_tx`,
-`outcome`, `amount`, `iat` — every signed field. That is what makes the
-receipt evidence rather than an assertion.
+The signature covers every canonical field, including amounts and transaction hashes. Keep the original signed receipt intact for verification.
 
 ## 5. Check the chain independently
 

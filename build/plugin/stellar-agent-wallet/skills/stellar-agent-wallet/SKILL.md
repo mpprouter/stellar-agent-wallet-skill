@@ -14,9 +14,15 @@ description: >
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.9
+  version: 1.8.10
   license: MIT
   runtime: node
+  minimum_node_version: "22"
+  permissions:
+    network: Stellar RPC and Horizon, MPP Router, Rozo and the requested paid service.
+    filesystem: Reads a selected wallet or local skill wallet and can write a receipt on request.
+    subprocess: Invokes the Stellar CLI for explicitly selected identities.
+    spending: Signs approved transfers and restricted MPP Router job ownership proofs.
   homepage: https://www.mpprouter.dev/
   repository: https://github.com/mpprouter/stellar-agent-wallet-skill
 
@@ -105,6 +111,8 @@ metadata:
 
 # stellar-agent-wallet
 
+The paid API signer checks the network’s canonical USDC contract and validates the entire simulated authorization against the approved transfer before signing.
+
 ## Currency discovery
 
 The wallet pays for APIs with Stellar USDC. Its cross-chain sender funds intents with Stellar USDC; ask for a quote for the exact destination. A direct Stellar Classic payment accepts native XLM or an issued asset with an explicit, independently verified code and issuer. A Stellar USDT0 (Beta) or EURC deposit requires the invoice’s exact asset, issuer, destination, memo and an appropriate trustline.
@@ -177,7 +185,7 @@ Because of that, every command prints a one-line reminder on stderr when it load
    Safer: keep it in Stellar CLI key management and pass --identity <name>.
 ```
 
-**Prefer `--identity <name>` for anything beyond throwaway testing.** It delegates key storage to the Stellar CLI, so the secret never has to exist as a plaintext file in your working directory or in a `.env` alongside your other configuration. The identity path prints no warning.
+**Prefer `--identity <name>` for anything beyond throwaway testing.** It delegates key storage to the Stellar CLI, so the secret never has to exist as a plaintext file in your working directory or in a `.env` alongside your other configuration. The process receives the selected identity for the duration of the command.
 
 Be clear about what `--identity` does and does not buy you: the loader calls `stellar keys secret <name>`, so the key is still **exported into this process** to sign. It must therefore be an exportable CLI identity — a hardware-backed identity that refuses to reveal its secret will error, not sign. What you gain is storage hygiene (one managed location, not a file per project, nothing to accidentally commit or sync), not device-held signing. Delegating signing to the CLI or a device is a separate change this skill does not implement today.
 
@@ -266,7 +274,7 @@ On a fresh machine, work top-down. Each step reads the sub-skill's
 
 ```bash
 # 0. One-time: install deps (plugin ships without node_modules) + generate a keypair
-npm install --omit=dev                    # installs deps from shipped package-lock.json (one-time, ~30s)
+npm ci --omit=dev --ignore-scripts                    # installs deps from shipped package-lock.json (one-time, ~30s)
 ./node_modules/.bin/tsx scripts/generate-keypair.ts
 
 # 1. Onboard — are we ready to pay?
@@ -414,12 +422,7 @@ When triggered, read the user's intent and dispatch:
      --amount <source.amount> --asset USDC --memo <receiverMemo>
    ```
 
-   Run the local binary as written above, not `npx tsx`: on some setups `npx`
-   resolves to `npm run tsx`, which fails with `npm error Missing script:
-   "tsx"` and reinterprets this command's own flags (`--to` becomes
-   `--token-description`). If you ever see that error, it happened **before**
-   anything was signed or submitted — it is not a failed payment, so re-run
-   with the correct launcher rather than treating the send as uncertain.
+   Use the bundled project launcher shown above.
 
    **Do not use `send-payment` for this.** `send-payment` *originates* a
    payment: its `--to` is the final recipient of a **new** Rozo intent, and its
@@ -439,7 +442,7 @@ install deps and run commands directly.
 # 1. Install deps (one-time). The plugin ships a package.json and
 #    package-lock.json only (no node_modules, to keep the artifact
 #    small). Run this in the plugin directory once after install.
-npm install --omit=dev
+npm ci --omit=dev --ignore-scripts
 
 # 2. Generate a keypair only if you do not already have a wallet.
 #    This writes ./.stellar-secret with mode 600, never prints the secret,
