@@ -1,5 +1,9 @@
 # Stellar Agentic Wallet changelog
 
+## 1.8.17
+
+Read an explicit negative approval value (`--yes false`, `--yes=no`, `--yes off`) as not approved instead of approved, reject unrecognised `--yes=<value>` and conflicting values, and apply the same rule to onboard's `--setup` and `--i-know`. Document pay-link's local ledger and inspector scripts, where each command signs, add-trustline's unprompted mainnet submission, and what refund receipt verification proves.
+
 ## 1.8.16
 
 Require the created state for Coinbase payment sessions before treating them as payable. Preserve legacy payment-link handling.

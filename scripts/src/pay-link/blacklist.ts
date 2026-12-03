@@ -1,13 +1,15 @@
 /**
  * Compromised / drained wallet addresses.
  *
- * Mirrors the blacklist table in the operator's `CLAUDE.md`. Every one of
- * these is a public address whose private key is known to be leaked, or an
- * attacker aggregation address. Sending to any of them is an irreversible
- * loss: sweepers are assumed active on the leaked ones.
+ * A fixed snapshot shipped with this package. It is not synced with any
+ * other list and is not complete: an address that is absent here is not
+ * known to be safe. Every entry is a public address whose private key is
+ * known to be leaked, or an attacker aggregation address. Sending to any of
+ * them is an irreversible loss: sweepers are assumed active on the leaked
+ * ones. Only pay-link consults this list.
  *
- * These are PUBLIC addresses only. No key material, no mnemonic, no .env
- * value ever appears in this file or in this skill.
+ * These are PUBLIC addresses only. This file holds no key material and reads
+ * no files.
  *
  * Matching is case-insensitive and whitespace-trimmed, because EVM addresses
  * are commonly written in mixed checksum case and Stellar/Solana/Tron

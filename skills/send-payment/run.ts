@@ -24,6 +24,7 @@ import { createPayment } from "../../scripts/src/rozo-client.js";
 import type { RozoCreateRequest } from "../../scripts/src/rozo-client.js";
 import { parseBase, type BaseConfig } from "../../scripts/src/cli-config.js";
 import { loadSecretFromBase } from "../../scripts/src/secret.js";
+import { takeSwitch, type SwitchValues } from "../../scripts/src/cli-switch.js";
 
 const CHAIN_IDS: Record<string, number> = {
   ethereum: 1,
@@ -89,10 +90,17 @@ interface RunInputs {
   args: CmdArgs;
 }
 
-function parseCmdArgs(rest: string[]): CmdArgs {
+export function parseCmdArgs(rest: string[]): CmdArgs {
   const a: CmdArgs = { token: "USDC", json: false, yes: false };
+  const switches: SwitchValues = new Map();
   for (let i = 0; i < rest.length; i++) {
     const k = rest[i];
+    const last = takeSwitch(rest, i, ["--yes", "-y"], switches);
+    if (last !== undefined) {
+      a.yes = switches.get("--yes")!;
+      i = last;
+      continue;
+    }
     if (k === "--to") a.to = rest[++i];
     else if (k === "--chain") a.chain = rest[++i].toLowerCase() as Chain;
     else if (k === "--token") a.token = rest[++i].toUpperCase() as "USDC" | "USDT";
@@ -103,7 +111,6 @@ function parseCmdArgs(rest: string[]): CmdArgs {
     else if (k === "--title") a.title = rest[++i];
     else if (k === "--description") a.description = rest[++i];
     else if (k === "--json") a.json = true;
-    else if (k === "--yes" || k === "-y") a.yes = true;
   }
   return a;
 }

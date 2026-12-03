@@ -134,7 +134,7 @@ Request body is fixed to `appId: "rozoAgent"`. `type: "exactOut"` means the reci
 
 ## Flags
 
-Pass on the command line (no env vars, no .env files):
+Pass on the command line. Without `--identity` or `--secret-file`, the `STELLAR_IDENTITY` environment variable selects a Stellar CLI identity if set. A legacy `.env` or `.env.prod` file is read only when you name it explicitly with `--secret-file`.
 
 ```
 --identity <name>          existing Stellar CLI identity to use for signing

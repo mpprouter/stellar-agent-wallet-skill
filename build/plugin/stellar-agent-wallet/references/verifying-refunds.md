@@ -1,9 +1,15 @@
 # Verifying a refund receipt (payer's view)
 
 You paid for a call. The call failed. The MPP Router refunded you
-automatically — and it will hand you a signed, independently verifiable
-receipt saying so. This is how you get that receipt and check it yourself,
-without trusting anything the router tells you at the time.
+automatically, and it hands you a signed receipt saying so. This is how you
+get that receipt and check it yourself.
+
+Know what the check proves. The receipt and the signer's public key both come
+from the same router (`/v1/refunds/{id}` and `/health`), so `VALID` shows that
+the receipt is consistent with the key that router publishes. It is not an
+independent root of trust: a router that serves both a forged receipt and a
+matching key would pass. Step 5, checking the transactions on the Stellar
+chain yourself, is the independent part.
 
 Everything below is read-only: no keys, no payments, no wallet needed.
 
@@ -101,7 +107,10 @@ issue with the refund id.
 
 Receipts are signed by a dedicated Stellar keypair that holds no funds. Take
 the address from `/health` — **not** from the receipt you are checking, since
-a forged receipt could carry a forged signer:
+a forged receipt could carry a forged signer. `/health` is served by the same
+router as the receipt (and `scripts/verify-refund.mjs --router <url>` reads both
+from whatever router you name), so this guards against a tampered receipt, not
+against the router itself:
 
 ```bash
 curl -s https://apiserver.mpprouter.dev/health \
