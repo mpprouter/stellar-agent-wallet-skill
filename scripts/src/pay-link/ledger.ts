@@ -56,18 +56,31 @@ export function idempotencyKey(invoice: string, digest: string): string {
   return `${invoice}#${digest}`;
 }
 
+function validEntry(entry: LedgerEntry): boolean {
+  return entry != null &&
+    typeof entry.invoice === "string" && entry.invoice.length > 0 &&
+    typeof entry.digest === "string" && entry.digest.length > 0 &&
+    entry.key === idempotencyKey(entry.invoice, entry.digest) &&
+    Number.isFinite(entry.amount) && entry.amount >= 0 &&
+    (entry.currency === null || typeof entry.currency === "string") &&
+    ["pending", "submitted", "confirmed", "dryrun", "refused", "failed"].includes(entry.status) &&
+    (entry.tx_hash === null || typeof entry.tx_hash === "string") &&
+    typeof entry.at === "string" && Number.isFinite(Date.parse(entry.at));
+}
+
 export function loadLedger(path = DEFAULT_LEDGER_PATH): LedgerFile {
-  if (!existsSync(path)) return { version: 1, entries: [] };
+  let raw: string;
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8"));
-    if (parsed && Array.isArray(parsed.entries)) return parsed as LedgerFile;
-  } catch {
-    // A corrupt ledger must not silently reset the ceilings to zero.
-    throw new Error(
-      `Spend ledger at ${path} is unreadable. Fix or move it before paying — a missing ledger resets the daily/monthly ceilings.`,
-    );
+    raw = readFileSync(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, entries: [] };
+    throw error;
   }
-  return { version: 1, entries: [] };
+  const parsed = JSON.parse(raw);
+  if (parsed?.version !== 1 || !Array.isArray(parsed.entries) || !parsed.entries.every(validEntry)) {
+    throw new Error(`Invalid spend ledger at ${path}. Restore a valid ledger before paying.`);
+  }
+  return parsed;
 }
 
 export function saveLedger(file: LedgerFile, path = DEFAULT_LEDGER_PATH): void {

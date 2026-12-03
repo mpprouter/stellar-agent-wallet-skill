@@ -5,7 +5,8 @@
 
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdtempSync } from "node:fs";
+import { throws } from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { loadFixture, normaliseFor } from "./src/pay-link/inspectors.js";
 import { evaluate, DEFAULT_POLICY, type PolicyConfig, type RefusalCode } from "./src/pay-link/policy.js";
@@ -123,6 +124,15 @@ assert(f.entries.length === 0, "absent ledger starts empty");
 f = record(f, { invoice: ok.canonical_key, digest: dgst, amount: 5, currency: "USD", status: "submitted", tx_hash: "abc", at: new Date().toISOString() });
 saveLedger(f, path);
 const reloaded = loadLedger(path);
+const entry = f.entries[0];
+const badEntries = [null, {}, {...entry, amount: -1}, {...entry, status: "unknown"},
+  {...entry, at: "invalid"}, {...entry, key: "wrong"}];
+const badLedgers = [{}, {version: 2, entries: []}, {version: 1, entries: {}},
+  ...badEntries.map(row => ({version: 1, entries: [row]}))];
+for (const invalid of badLedgers) {
+  writeFileSync(path, JSON.stringify(invalid));
+  throws(() => loadLedger(path), /Invalid spend ledger/);
+}
 assert(findEntry(reloaded, ok.canonical_key, dgst)?.tx_hash === "abc", "(url, digest) replay finds the prior receipt");
 assert(findEntry(reloaded, ok.canonical_key, "otherdigest") === null, "different digest is a different payment");
 assert(spendWindows(reloaded).today === 5, "submitted entry counts toward the daily window");
