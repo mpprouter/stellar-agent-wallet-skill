@@ -88,6 +88,15 @@ console.log("Status mapping");
 assert(cb.fulfillment_status === "payable", "coinbase CREATED + payable → payable");
 assert(load("coinbase", "coinbase-used.json", "u", "u").fulfillment_status === "used", "coinbase used link → used");
 assert(load("coinbase", "coinbase-captured.json", "u", "u").fulfillment_status === "paid", "coinbase CAPTURE_SUCCEEDED → paid (only capture counts)");
+const sessionStatus = (derived: object, protocolVersion?: string, reference = "paymentSession_fixture") =>
+  normaliseFor("coinbase", {protocolVersion, derived}, "u", reference).fulfillment_status;
+for (const status of [undefined, "NEW_STATUS", "PAYMENT_SESSION_STATUS_AUTHORIZATION_ACCEPTED"]) {
+  assert(sessionStatus({status, payable: true}) === "unknown", "v3 link requires a known payable session state");
+  assert(sessionStatus({status, payable: true}, "v3", "pl_fixture") === "unknown", "v3 metadata requires a known payable state");
+}
+assert(sessionStatus({status: "PAYMENT_SESSION_STATUS_CREATED", payable: false}) === "unknown", "explicit refusal overrides CREATED");
+assert(sessionStatus({payable: true}, "legacy", "pl_fixture") === "payable", "legacy link keeps its payable flag");
+assert(sessionStatus({used: true, payable: true}, "legacy", "pl_fixture") === "used", "legacy used state overrides its payable flag");
 assert(st.fulfillment_status === "payable", "stripe requires_payment + payable → payable");
 assert(load("stripe-crypto", "stripe-expired.json", "u", "u").fulfillment_status === "expired", "stripe expired → expired");
 assert(rz.fulfillment_status === "payable", "rozo payment_unpaid → payable");
