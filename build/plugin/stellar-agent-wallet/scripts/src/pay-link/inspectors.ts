@@ -165,10 +165,13 @@ export function normaliseCoinbase(raw: any, url: string, reference: string): Uni
     if (s === "PAYMENT_SESSION_STATUS_CANCELED" || s === "PAYMENT_SESSION_STATUS_CANCELLED") return "cancelled";
     if (d.used === true) return "used";
     if (d.expired === true) return "expired";
-    if (d.payable === true) return "payable";
-    if (d.payable === false) return "unknown";
-    if (s === "PAYMENT_SESSION_STATUS_CREATED") return "payable";
-    return "unknown";
+    const isSession = reference.startsWith("paymentSession_") ||
+      raw?.protocolVersion === "v3" || s.startsWith("PAYMENT_SESSION_STATUS_");
+    if (isSession) {
+      return s === "PAYMENT_SESSION_STATUS_CREATED" &&
+        (d.payable === undefined || d.payable === true) ? "payable" : "unknown";
+    }
+    return d.payable === true ? "payable" : "unknown";
   })();
 
   const rails: Rail[] = Array.isArray(d.rails)

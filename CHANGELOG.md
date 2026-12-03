@@ -1,5 +1,9 @@
 # Stellar Agentic Wallet changelog
 
+## 1.8.16
+
+Require the created state for Coinbase payment sessions before treating them as payable. Preserve legacy payment-link handling.
+
 ## 1.8.15
 
 Require provider-supplied Coinbase rails and reject structurally invalid local spend ledgers.

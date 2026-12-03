@@ -14,7 +14,7 @@ description: >
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.15
+  version: 1.8.16
   license: MIT
   runtime: node
   minimum_node_version: "22"
