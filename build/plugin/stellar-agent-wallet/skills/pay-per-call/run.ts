@@ -26,8 +26,8 @@ import {
 import type { SignerConfig } from "../../scripts/src/stellar-signer.js";
 import { parseBase, type BaseConfig } from "../../scripts/src/cli-config.js";
 import { loadSecretFromBase } from "../../scripts/src/secret.js";
-import { Keypair } from "@stellar/stellar-sdk";
-import { readBalances, totalUsdc } from "../../scripts/src/balance.js";
+import { Asset, Keypair, Networks } from "@stellar/stellar-sdk";
+import { CLASSIC_USDC_ISSUERS, readBalances, totalUsdc } from "../../scripts/src/balance.js";
 import { decodeReceipt, explorerUrl } from "../../scripts/src/receipt.js";
 import { parseRefundHeaders, formatRefundLines } from "../../scripts/src/refund.js";
 
@@ -718,6 +718,12 @@ async function runPayFlow(inputs: RunInputs): Promise<void> {
 
   if (typeof challenge.amount !== "string" || !/^[1-9]\d{0,38}$/.test(challenge.amount)) {
     throw new Error("Payment challenge returned an invalid base-unit amount.");
+  }
+  const network = inputs.base.network;
+  const usdc = new Asset("USDC", CLASSIC_USDC_ISSUERS[network]);
+  const canonicalSac = usdc.contractId(network === "pubnet" ? Networks.PUBLIC : Networks.TESTNET);
+  if (challenge.asset !== canonicalSac || (inputs.base.assetSac && inputs.base.assetSac !== canonicalSac)) {
+    throw new Error("Paid API calls require the canonical USDC asset contract for the selected network.");
   }
   const humanAmount = baseUnitsToUsdc(challenge.amount);
   console.error(

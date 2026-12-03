@@ -9,12 +9,16 @@
   "homepage": "__HOMEPAGE__",
   "keywords": __KEYWORDS__,
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^16.2.0",
-    "mppx": "^0.4.11",
-    "tsx": "^4.0.0"
+    "@stellar/stellar-sdk": "16.4.1",
+    "mppx": "0.8.19",
+    "tsx": "4.23.12"
+  },
+  "overrides": {
+    "viem": "2.55.19",
+    "ws": "8.23.1"
   },
   "openclaw": {
     "extensions": [

@@ -107,7 +107,7 @@ async function main() {
   const raw = parsed.raw as MppChallenge;
   if (raw.id !== challenge.id) fail(`challenge.id not round-tripped: ${raw.id}`);
   if (raw.realm !== challenge.realm) fail(`realm mismatch`);
-  if (!raw.opaque || raw.opaque.upstream !== "parallel.ai/search")
+  if (!challenge.opaque || raw.opaque !== challenge.opaque)
     fail("opaque not round-tripped through parse402");
   log("  parse402 round-trip OK");
 
@@ -137,9 +137,9 @@ async function main() {
   // but the HMAC check would fail on the server. mppx.Challenge.verify
   // re-hashes the challenge and compares — use it as the authoritative gate.
   try {
-    mppx.Challenge.verify(credential.challenge, {
+    if (!mppx.Challenge.verify(credential.challenge, {
       secretKey: "unit-test-server-secret",
-    });
+    })) fail("Challenge HMAC mismatch.");
   } catch (e) {
     fail(
       "Challenge HMAC verify failed after round-trip — this means " +

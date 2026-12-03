@@ -1,5 +1,9 @@
 # Changelog — Stellar Agentic Wallet
 
+## 1.8.10
+
+Bind every signed Soroban authorization to the payer and exact transfer with no nested calls. Paid APIs require the canonical network USDC contract. Apply swap confirmation to maximum spend, avoid retaining secrets in output redaction and inspect existing refund response headers without replaying a payment. Refresh dependency locks to clear the npm production advisories reported on the previous distribution.
+
 ## 1.8.9
 
 Unattended mainnet API payments require an exact recipient, asset and amount. Both automation flags honor the $5 ceiling. Signed async polls are restricted to the paid MPP Router service and job, and HTTP redirects are disabled. Reject private-beta USDT payouts, including the previous Base alias to USDC, before creating an intent and document wallet versus Checkout currency availability.

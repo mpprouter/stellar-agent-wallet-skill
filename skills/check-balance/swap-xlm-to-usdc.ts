@@ -68,7 +68,7 @@ function parseCmdArgs(rest: string[]): SwapArgs {
       mode = "usdc";
       amount = rest[++i];
     } else if (a === "--slippage") {
-      slippage = parseFloat(rest[++i]);
+      slippage = Number(rest[++i]);
     } else if (a === "--yes" || a === "-y") {
       yes = true;
     } else if (!a.startsWith("--") && !amount) {
@@ -94,6 +94,9 @@ function parseCmdArgs(rest: string[]): SwapArgs {
     process.exit(1);
   }
 
+  if (!Number.isFinite(slippage) || slippage < 0 || slippage >= 1) {
+    throw new Error("Slippage must be a fraction from 0 up to, but excluding, 1.");
+  }
   return { mode, amount, slippage, yes };
 }
 
@@ -143,6 +146,7 @@ export async function runSwap(inputs: RunInputs): Promise<void> {
   }
 
   let xlmAmount: string;
+  let maxXlmSpend: string;
   let usdcAmount: string;
   let hops: any[] = [];
   let opBuilder: any;
@@ -163,6 +167,7 @@ export async function runSwap(inputs: RunInputs): Promise<void> {
     )[0];
 
     xlmAmount = args.amount;
+    maxXlmSpend = xlmAmount;
     const quoted = parseFloat(best.destination_amount);
     usdcAmount = quoted.toFixed(7);
     const minUsdc = (quoted * (1 - args.slippage)).toFixed(7);
@@ -207,6 +212,7 @@ export async function runSwap(inputs: RunInputs): Promise<void> {
     const quoted = parseFloat(best.source_amount);
     xlmAmount = quoted.toFixed(7);
     const maxXlm = (quoted * (1 + args.slippage)).toFixed(7);
+    maxXlmSpend = maxXlm;
     hops = best.path;
 
     console.log("");
@@ -231,7 +237,7 @@ export async function runSwap(inputs: RunInputs): Promise<void> {
       });
   }
 
-  const xlmNum = parseFloat(xlmAmount);
+  const xlmNum = Number(maxXlmSpend);
   const usdcNum = parseFloat(usdcAmount);
   const isLarge =
     xlmNum >= LARGE_XLM_THRESHOLD || usdcNum >= LARGE_USDC_THRESHOLD;

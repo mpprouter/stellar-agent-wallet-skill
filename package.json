@@ -8,7 +8,7 @@
     "build:all": "npm run build:skill && npm run build:plugin",
     "test:sign": "tsx scripts/smoke-test-sign.ts",
     "test:envelope": "tsx scripts/smoke-test-mpp-envelope.ts",
-    "test": "tsx scripts/smoke-test-pay-per-call-policy.ts && npm run test:envelope && npm run test:x402 && npm run test:validate-challenge && npm run test:sign && npm run test:receipt && npm run test:refund && npm run test:secret-note && npm run test:send-raw",
+    "test": "tsx scripts/smoke-test-transfer-authorization.ts && tsx scripts/smoke-test-pay-per-call-policy.ts && npm run test:envelope && npm run test:x402 && npm run test:validate-challenge && npm run test:sign && npm run test:receipt && npm run test:refund && npm run test:secret-note && npm run test:send-raw",
     "test:send-raw": "tsx scripts/smoke-test-send-raw.ts",
     "test:x402": "tsx scripts/smoke-test-x402-dialect.ts",
     "test:validate-challenge": "tsx scripts/smoke-test-validate-challenge.ts",
@@ -17,8 +17,12 @@
     "test:secret-note": "tsx scripts/smoke-test-secret-note.ts"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^16.2.0",
-    "mppx": "^0.4.11",
-    "tsx": "^4.21.0"
+    "@stellar/stellar-sdk": "16.4.1",
+    "mppx": "0.8.19",
+    "tsx": "4.23.12"
+  },
+  "overrides": {
+    "viem": "2.55.19",
+    "ws": "8.23.1"
   }
 }

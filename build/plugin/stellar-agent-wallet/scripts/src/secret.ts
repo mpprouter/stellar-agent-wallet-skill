@@ -232,12 +232,10 @@ export function loadSecretFromIdentity(
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-  } catch (err: any) {
-    const detail = err?.stderr ? String(err.stderr).trim() : String(err);
+  } catch {
     throw new Error(
       `Could not read Stellar CLI identity "${identity}". ` +
-        `Check it with: stellar keys public-key ${identity}` +
-        (detail ? `\n${detail}` : ""),
+        `Check it with: stellar keys public-key ${identity}`,
     );
   }
 
@@ -251,7 +249,7 @@ export function loadSecretFromIdentity(
     );
   }
 
-  installRedactor(line);
+  installRedactor();
   const configHome =
     process.env.XDG_CONFIG_HOME ?? nodePath.join(os.homedir(), ".config");
   return {
@@ -328,7 +326,7 @@ export function loadSecretWithSource(
           console.error(
             `ℹ️  Secret file ${path} not found; loaded ${hit.key} from ${envPath}${legacyNote}`,
           );
-          installRedactor(hit.value);
+          installRedactor();
           const envSource: SecretSource = {
             path: envPath,
             kind: "env",
@@ -370,7 +368,7 @@ export function loadSecretWithSource(
     );
   }
 
-  installRedactor(line);
+  installRedactor();
   const fileSource: SecretSource = {
     path: nodePath.resolve(path),
     kind: "file",
@@ -387,18 +385,22 @@ export function loadSecretWithSource(
  * This is a belt-and-braces defense — code should never pass the
  * secret to a print function in the first place.
  */
-function installRedactor(secret: string): void {
+let redactionInstalled = false;
+
+function installRedactor(): void {
+  if (redactionInstalled) return;
+  redactionInstalled = true;
   const origStdout = process.stdout.write.bind(process.stdout);
   const origStderr = process.stderr.write.bind(process.stderr);
 
   const redact = (chunk: any): any => {
     if (typeof chunk === "string") {
-      return chunk.includes(secret) ? chunk.split(secret).join(REDACTED) : chunk;
+      return chunk.replace(/S[A-Z0-9]{55}/g, REDACTED);
     }
     if (Buffer.isBuffer(chunk)) {
       const s = chunk.toString("utf8");
-      if (s.includes(secret)) {
-        return Buffer.from(s.split(secret).join(REDACTED), "utf8");
+      if (/S[A-Z0-9]{55}/.test(s)) {
+        return Buffer.from(s.replace(/S[A-Z0-9]{55}/g, REDACTED), "utf8");
       }
     }
     return chunk;
