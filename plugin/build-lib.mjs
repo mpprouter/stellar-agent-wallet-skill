@@ -109,13 +109,14 @@ export function installDeps(dir, label = "build") {
   });
 }
 
-/** Generate package-lock.json without populating node_modules.
- *  Use this when the artifact should ship a lockfile for deterministic
- *  first-run installs, but node_modules would make the zip too large. */
+/** Reuse the reviewed dependency graph, including integrity hashes, for both artifacts. */
 export function writeLockfile(dir, label = "build") {
-  log(label, `Generating package-lock.json in ${dir} (no node_modules)`);
-  execSync("npm install --package-lock-only --omit=dev --no-audit --no-fund", {
-    cwd: dir,
-    stdio: "inherit",
-  });
+  const lock = JSON.parse(readFileSync(join(REPO_ROOT, "package-lock.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+  const { name, version, license, dependencies, engines } = manifest;
+  lock.name = name;
+  lock.version = version;
+  lock.packages[""] = { name, version, license, dependencies, engines };
+  writeFileSync(join(dir, "package-lock.json"), JSON.stringify(lock, null, 2) + "\n");
+  log(label, "Copied locked dependency graph.");
 }
