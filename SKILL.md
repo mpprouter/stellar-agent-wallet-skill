@@ -16,7 +16,7 @@ description: >
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.17
+  version: 1.8.18
   license: MIT
   runtime: node
   minimum_node_version: "22"
@@ -37,9 +37,9 @@ metadata:
       environment variable; that script is not part of this package.
     spending: >-
       Signs approved transfers and restricted MPP Router job ownership proofs.
-      add-trustline signs and submits a USDC trustline on mainnet without a
-      prompt (fee about 100 stroops, locks 0.5 XLM reserve). pay-link never
-      signs or submits.
+      add-trustline signs and submits a USDC trustline (fee about 100 stroops,
+      locks 0.5 XLM reserve); on mainnet it asks first unless --yes is passed.
+      pay-link never signs or submits.
   homepage: https://www.mpprouter.dev/
   repository: https://github.com/mpprouter/stellar-agent-wallet-skill
 
@@ -108,7 +108,8 @@ metadata:
   #   or --max-auto is passed for session-only automation (both capped at $5).
   # - swap-xlm-to-usdc: prompts on mainnet unless --yes; swaps above
   #   50,000 XLM or 10,000 USDC always prompt.
-  # - add-trustline: signs and submits WITHOUT a prompt on either network
+  # - add-trustline: prompts on mainnet unless --yes; without a terminal
+  #   and without --yes it stops before signing. Testnet does not prompt.
   #   (fee about 100 stroops, locks 0.5 XLM reserve). onboard --setup
   #   prompts before adding the trustline unless --yes.
   # - An explicit negative value (--yes false, --yes=no, --yes off) is read
@@ -159,7 +160,7 @@ This skill is a **Stellar wallet**. It signs on-chain transactions using a priva
 
 **Never paste your secret into any UI or chat you do not fully control.** Keep it in the secret file only.
 
-**Mainnet spends prompt before signing, with one exception. Do not bypass the prompts.** `send-payment` and `bridge` always prompt (unless `--yes` and a sufficient `--max-source` of at most $5 were set for a matching cross-chain quote). `send-raw` and `swap-xlm-to-usdc` prompt unless `--yes`. `pay-per-call` prompts before every mainnet payment with no persistent autopay; confirmation is required for every call unless `--yes` or `--max-auto` is used within the $5 cap. The exception is `add-trustline`: run directly, it signs and submits the USDC trustline on mainnet without a prompt. It moves no funds to anyone, but it pays a network fee of about 100 stroops and locks 0.5 XLM as reserve. `onboard --setup` asks before adding the trustline unless `--yes` is passed. `--yes false`, `--yes=no` and `--yes off` mean "not approved".
+**Mainnet spends prompt before signing. Do not bypass the prompts.** `send-payment` and `bridge` always prompt (unless `--yes` and a sufficient `--max-source` of at most $5 were set for a matching cross-chain quote). `send-raw` and `swap-xlm-to-usdc` prompt unless `--yes`. `pay-per-call` prompts before every mainnet payment with no persistent autopay; confirmation is required for every call unless `--yes` or `--max-auto` is used within the $5 cap. `add-trustline` moves no funds to anyone, but it pays a network fee of about 100 stroops and locks 0.5 XLM as reserve; on mainnet it prompts unless `--yes`, and when no terminal is attached it stops before signing unless `--yes` is passed. Pass `--yes` only after the user has approved adding the trustline. `onboard --setup` asks before adding the trustline unless `--yes` is passed. `--yes false`, `--yes=no` and `--yes off` mean "not approved".
 
 **Session-only automation with `--max-auto`, capped at $5.00:** For scripted pipelines, pass `--max-auto <USD>` to skip the prompt for payments at or below that amount within the current process only. This setting is never saved to disk and expires when the process exits. Values above `$5.00` are **rejected** — unattended signing is meant for per-call API prices, and a wide ceiling would let a compromised 402 server drain the wallet without a single prompt. Unattended mainnet calls with either `--yes` or `--max-auto` require `--expect-pay-to`, `--expect-asset` and an exact `--expect-amount`. Set them from an independent trusted quote. Both flags use the $5 cap; larger payments prompt.
 
