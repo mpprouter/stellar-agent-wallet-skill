@@ -37,6 +37,7 @@ individual `skills/*/SKILL.md` for each command's flags. The entry points:
 | Call a 402-gated API and pay | `./node_modules/.bin/tsx skills/pay-per-call/run.ts <url> …` |
 | Send USDC | `./node_modules/.bin/tsx skills/send-payment/run.ts …` |
 | Bridge USDC cross-chain | `./node_modules/.bin/tsx skills/bridge/run.ts …` |
+| Inspect / pay a payment link | `./node_modules/.bin/tsx skills/pay-link/run.ts inspect <url> --json` |
 
 > The local binary is used deliberately rather than `npx tsx`. On some setups
 > `npx tsx` resolves to `npm run tsx`, which fails with
@@ -114,3 +115,6 @@ commit, tag, push.
 MIT
 
 For payment currencies, networks and checkout availability, see [Rozo accepted currencies](https://docs.rozo.ai/start/accepted-currencies). This wallet funds cross-chain intents from Stellar USDC.
+## Secret scanning
+
+Enable the local gitleaks pre-commit hook once per clone: `brew install gitleaks pre-commit && pre-commit install` (config in `.pre-commit-config.yaml`). CI also runs a report-only scan in `.github/workflows/secret-scan.yml`.
