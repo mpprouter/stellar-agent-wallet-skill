@@ -13,6 +13,7 @@ docs
 node_modules/
 pnpm-lock.yaml
 package-lock.json
+!/package-lock.json
 yarn.lock
 
 # Allow package-lock.json inside the published plugin build so that

@@ -20,17 +20,19 @@ Both map to the same Rozo `POST /payments` call. This skill exists to match natu
 - "I need USDC on arbitrum"
 - "Get my stellar usdc onto polygon"
 
+Ordinary USDT settlement is private beta outside this public wallet integration. USDT0 is a distinct Stellar asset on specific Rozo API routes. See [accepted currencies](https://docs.rozo.ai/start/accepted-currencies).
+
 ## Supported destinations
 
 Same as `send-payment`:
 
-| Chain | USDC | USDT |
+| Chain | USDC | USDT via this skill |
 |---|---|---|
-| Ethereum | ✅ | ✅ |
-| Arbitrum | ✅ | ✅ |
-| Base | ✅ | ✅ |
-| BSC | ✅ | ✅ |
-| Polygon | ✅ | ✅ |
+| Ethereum | ✅ | ❌ |
+| Arbitrum | ✅ | ❌ |
+| Base | ✅ | ❌ |
+| BSC | ✅ | ❌ |
+| Polygon | ✅ | ❌ |
 | Solana | ✅ | ❌ |
 
 Stellar→Stellar is obviously not a bridge, so it's excluded here (use `send-payment` for that).

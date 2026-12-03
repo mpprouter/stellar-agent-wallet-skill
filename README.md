@@ -72,7 +72,7 @@ Conventions worth knowing before you wire this into an autonomous loop:
   parsed, validated, or settled is non-zero with the reason on stderr.
 - Every mainnet payment requires interactive confirmation unless you opt
   out with `--yes`, or with `--max-auto <usd>` which auto-signs only
-  below a per-session, hard-capped ceiling ($5). Read the security banner
+  below a per-session, hard-capped ceiling ($5). On mainnet both flags require an independently specified recipient, asset and exact amount, and both enforce the ceiling. Read the security banner
   in `SKILL.md` before automating that away.
 - On commands that need a wallet, `--identity <name>` (a Stellar CLI
   identity) and `--secret-file <path>` are mutually exclusive.
@@ -114,6 +114,7 @@ commit, tag, push.
 
 MIT
 
+For payment currencies, networks and checkout availability, see [Rozo accepted currencies](https://docs.rozo.ai/start/accepted-currencies). This wallet funds cross-chain intents from Stellar USDC.
 ## Secret scanning
 
 Enable the local gitleaks pre-commit hook once per clone: `brew install gitleaks pre-commit && pre-commit install` (config in `.pre-commit-config.yaml`). CI also runs a report-only scan in `.github/workflows/secret-scan.yml`.

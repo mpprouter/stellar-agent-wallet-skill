@@ -1,5 +1,10 @@
 # Changelog — Stellar Agentic Wallet
 
+## 1.8.9
+
+Unattended mainnet API payments require an exact recipient, asset and amount. Both automation flags honor the $5 ceiling. Signed async polls are restricted to the paid MPP Router service and job, and HTTP redirects are disabled. Reject private-beta USDT payouts, including the previous Base alias to USDC, before creating an intent and document wallet versus Checkout currency availability.
+
+
 A Stellar USDC wallet skill for AI agents: pay 402-gated APIs (x402 or MPP
 Router), check balances, manage USDC trustlines, swap XLM→USDC, and bridge
 USDC cross-chain. Client-only; the agent's key never leaves the machine.

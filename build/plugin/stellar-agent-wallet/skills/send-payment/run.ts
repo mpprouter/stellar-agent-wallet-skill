@@ -1,5 +1,5 @@
 /**
- * send-payment — cross-chain USDC/USDT payout from Stellar via Rozo.
+ * send-payment — cross-chain USDC payout from Stellar via Rozo.
  *
  * Flow:
  *   1. Validate destination chain + token pairing
@@ -10,7 +10,7 @@
  *
  * Usage:
  *   ./node_modules/.bin/tsx skills/send-payment/run.ts \
- *     --to <address> --chain <chain> [--token USDC|USDT] --amount <decimal> \
+ *     --to <address> --chain <chain> [--token USDC] --amount <decimal> \
  *     [base flags]
  *
  * Base flags: --secret-file, --network, --horizon-url (see cli-config.ts)
@@ -36,35 +36,28 @@ const CHAIN_IDS: Record<string, number> = {
 
 const PAYOUT_TOKEN_ADDRESSES: Record<
   string,
-  Record<"USDC" | "USDT", string | null>
+  Record<"USDC", string>
 > = {
   ethereum: {
     USDC: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
-    USDT: "0xdac17f958d2ee523a2206206994597c13d831ec7",
   },
   arbitrum: {
     USDC: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
-    USDT: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
   },
   base: {
     USDC: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
-    USDT: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
   },
   bsc: {
     USDC: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d",
-    USDT: "0x55d398326f99059ff775485246999027b3197955",
   },
   polygon: {
     USDC: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359",
-    USDT: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f",
   },
   solana: {
     USDC: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
-    USDT: null,
   },
   stellar: {
     USDC: "USDC:GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN",
-    USDT: null,
   },
 };
 
@@ -114,7 +107,7 @@ function parseCmdArgs(rest: string[]): CmdArgs {
 
 function validateAmount(args: CmdArgs) {
   if (!args.to) throw new Error("--to <address> is required");
-  if (!args.chain || !(args.chain in CHAIN_IDS)) {
+  if (!args.chain || !Object.hasOwn(CHAIN_IDS, args.chain)) {
     throw new Error(
       `--chain <chain> required. Valid: ${Object.keys(CHAIN_IDS).join(", ")}`,
     );
@@ -122,7 +115,7 @@ function validateAmount(args: CmdArgs) {
   if (!args.amount) throw new Error("--amount <decimal> is required");
 
   const token = args.token;
-  if (!PAYOUT_TOKEN_ADDRESSES[args.chain][token]) {
+  if (token !== "USDC") {
     throw new Error(`${token} payout is not supported on ${args.chain}. Use USDC.`);
   }
 

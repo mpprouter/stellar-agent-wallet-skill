@@ -14,6 +14,7 @@
  * Base flags: --secret-file, --network, --rpc-url (see cli-config.ts)
  */
 
+import { trustedJobTarget, validateUnattendedPayment } from "../../scripts/src/pay-per-call-policy.js";
 import {
   parse402,
   buildRetryHeaders,
@@ -181,7 +182,8 @@ async function gateMainnetPayment(opts: {
   const { amountUsd, humanAmount, payTo, args, network } = opts;
 
   if (network !== "pubnet") return;
-  if (args.yes) return;
+  if (args.yes && amountUsd <= MAX_AUTO_CEILING_USD &&
+      (args.maxAutoUsd === undefined || amountUsd <= args.maxAutoUsd)) return;
 
   if (args.maxAutoUsd !== undefined) {
     if (amountUsd <= args.maxAutoUsd) {
@@ -342,6 +344,7 @@ async function buildJobAuthHeaders(
   try {
     res = await fetch(`${pollUrl}/challenge`, {
       headers: { "X-Stellar-Owner": owner },
+      redirect: "error",
     });
   } catch (err) {
     return { error: `challenge request failed — ${(err as Error).message}` };
@@ -363,7 +366,7 @@ async function buildJobAuthHeaders(
   } catch {
     return { error: "challenge response was not JSON" };
   }
-  if (!body.nonce) return { error: "challenge response had no nonce" };
+  if (typeof body?.nonce !== "string" || !/^[a-f0-9]{64}$/.test(body.nonce)) return { error: "invalid ownership nonce" };
 
   // NEVER sign the bare nonce bytes. This is the payer's spending key, and
   // every Stellar signing payload — transactions, Soroban auth entries — is a
@@ -436,7 +439,7 @@ async function pollJobStatus(
 
     let res: Response;
     try {
-      res = await fetch(pollUrl, { headers: authHeaders });
+      res = await fetch(pollUrl, { headers: authHeaders, redirect: "error" });
     } catch (err) {
       say(`poll request failed (${(err as Error).message}), retrying...`);
       continue;
@@ -509,6 +512,7 @@ function buildInit(method: string, body?: string): RequestInit {
   const canHaveBody = !["GET", "HEAD"].includes(method.toUpperCase());
   return {
     method,
+    redirect: "error",
     headers: body && canHaveBody ? { "Content-Type": "application/json" } : undefined,
     body: canHaveBody ? body : undefined,
   };
@@ -590,7 +594,7 @@ function isMpprouterPayInvoice(url: string): boolean {
   try {
     const u = new URL(url);
     return (
-      u.host.endsWith("mpprouter.dev") &&
+      u.origin === "https://apiserver.mpprouter.dev" &&
       u.pathname.endsWith("/v1/services/rozo-agent-api/pay-invoice")
     );
   } catch {
@@ -649,12 +653,12 @@ async function detectMethodMismatch(
   }
   if (res.status === 400) {
     const u = new URL(url);
-    if (!u.host.endsWith("mpprouter.dev")) return null;
+    if (u.origin !== "https://apiserver.mpprouter.dev") return null;
     let body: string;
     try { body = await res.clone().text(); } catch { return null; }
     if (!body.includes("Unknown public service route")) return null;
     try {
-      const cat = await fetch(`${u.origin}/v1/services/catalog`);
+      const cat = await fetch(`${u.origin}/v1/services/catalog`, { redirect: "error" });
       if (!cat.ok) return null;
       const j = (await cat.json()) as { services?: Array<{ public_path: string; method: string }> };
       const hit = j.services?.find(s => s.public_path === u.pathname);
@@ -712,6 +716,9 @@ async function runPayFlow(inputs: RunInputs): Promise<void> {
     process.exit(1);
   }
 
+  if (typeof challenge.amount !== "string" || !/^[1-9]\d{0,38}$/.test(challenge.amount)) {
+    throw new Error("Payment challenge returned an invalid base-unit amount.");
+  }
   const humanAmount = baseUnitsToUsdc(challenge.amount);
   console.error(
     `💸 Payment required (${challenge.dialect}${args.dialect ? ", forced by --dialect" : ""})`,
@@ -750,7 +757,11 @@ async function runPayFlow(inputs: RunInputs): Promise<void> {
     console.error("");
   }
 
-  const amountUsd = parseFloat(humanAmount);
+  const amountUsd = Number(humanAmount);
+  if (inputs.base.network === "pubnet" &&
+      (args.yes || (args.maxAutoUsd !== undefined && amountUsd <= args.maxAutoUsd))) {
+    validateUnattendedPayment(challenge, args);
+  }
   await preflightPayerReady({
     base: inputs.base,
     signerConfig,
@@ -793,13 +804,11 @@ async function runPayFlow(inputs: RunInputs): Promise<void> {
     const pollUrl = res.headers.get("x-job-poll-url");
     const jobId = res.headers.get("x-job-id");
     if (pollUrl) {
-      console.error(`⏳ Async job started (id=${jobId ?? "unknown"})`);
-      console.error(`   Poll URL: ${pollUrl}`);
-      // The router binds the proof to the job id in the poll path, so take it
-      // from there rather than the (optional) X-Job-Id header.
+      const job = trustedJobTarget(args.url!, pollUrl, jobId);
+      console.error(`Async job started (id=${job.id})`);
       const result = await pollJobStatus(
-        pollUrl,
-        new URL(pollUrl).pathname.split("/").pop() ?? "",
+        job.url,
+        job.id,
         Keypair.fromSecret(signerConfig.secret),
         args.json,
       );
