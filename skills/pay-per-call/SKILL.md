@@ -121,8 +121,7 @@ result. When this happens:
    Stellar address and returns headers:
    - `X-Job-Poll-Url` — the full URL to poll
    - `X-Job-Id` — the job identifier
-2. This skill automatically polls the `X-Job-Poll-Url` every 5 seconds
-   using the same Stellar credentials for identity verification.
+2. Automatic polling accepts only the paid service’s own job path on https://apiserver.mpprouter.dev, with redirects disabled. A wallet ownership proof is generated only for that job.
 3. Polling is **free** — no additional USDC is charged.
 4. Job results are available for **24 hours** after creation.
 5. The poll loop times out after 10 minutes. For longer jobs, re-run
@@ -160,9 +159,9 @@ verifies in one step. Step-by-step walkthrough:
 - ✅ **Every mainnet payment prompts. There is no persistent autopay.** Nothing is ever saved to disk that would let a later call sign silently; unattended signing must be opted into explicitly, per process.
   - `--max-auto <usd>` — session-only ceiling: payments at or below it are signed without a prompt, for this process only. Never persisted, gone when the process exits.
   - **Hard cap: `--max-auto` above `$5.00` is rejected.** A wide ceiling lets a compromised or misconfigured 402 server drain the wallet without a single prompt, so the cap is enforced by the script rather than left to the caller.
-  - `--yes` — skip confirmation entirely (dangerous on mainnet; use only in trusted automation).
+  - Unattended mainnet calls using `--yes` or `--max-auto` require all three independent expectations: recipient, asset and exact amount. The $5 ceiling applies to both flags. Larger payments require interactive confirmation.
   - Every auto-signed call logs `[autopay] $X USDC → G... auto-signed (--max-auto $Y, session-only, ...)` to stderr, so unattended spending always leaves a trail.
-- ✅ **Challenge validation (opt-in).** Pass `--expect-pay-to <G...>`, `--expect-amount <USDC>`, and/or `--expect-asset <SAC>` — typically piped from `discover --pick-one --json` via its `expect` block — and the script refuses to sign a 402 whose recipient, price, or asset drifts from the catalog. Without these flags, the server's challenge is trusted; a hostile 402 can set any recipient. Treat `--expect-*` as mandatory in production.
+- ✅ **Challenge validation (required for unattended mainnet).** Pass `--expect-pay-to <G...>`, `--expect-amount <USDC>`, and/or `--expect-asset <SAC>` — typically piped from `discover --pick-one --json` via its `expect` block — and the script refuses to sign a 402 whose recipient, price, or asset drifts from the catalog. Without these flags, the server's challenge is trusted; a hostile 402 can set any recipient. Treat `--expect-*` as mandatory in production.
   - `--expect-amount-tolerance <fraction>` — allow small drift (e.g. `0.01` = 1%) for services that quote ranges.
 - ❌ **Don't reuse a credential** — the HMAC binding to amount/currency/recipient is the router's defense against replay.
 

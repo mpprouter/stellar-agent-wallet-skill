@@ -6,6 +6,7 @@ description: >
   the Classic DEX, pay a Stellar deposit address directly with a memo, and
   bridge/send USDC cross-chain to Ethereum, Arbitrum, Base, BSC, Polygon, Solana,
   or back to Stellar via Rozo. Client-only, sponsored mode, testnet and mainnet.
+  Explains which Rozo payment currencies are available through Stellar, hosted Checkout, or a route-specific API.
   Triggers on "stellar wallet", "pay per call stellar", "x402 stellar",
   "mpprouter", "check stellar balance", "swap xlm to usdc", "add usdc trustline",
   "bridge from stellar", "send usdc cross-chain", "pay this deposit address with
@@ -13,7 +14,7 @@ description: >
   user shares a G... address with a payment intent.
 metadata:
   author: Shawn Yu
-  version: 1.8.8
+  version: 1.8.9
   license: MIT
   runtime: node
   homepage: https://www.mpprouter.dev/
@@ -91,7 +92,7 @@ metadata:
 
   # Outbound endpoints this skill contacts on its own. NOT exhaustive:
   # pay-per-call also fetches whatever 402 service URL the user supplies,
-  # plus any poll URL that service returns — that is its purpose. Those
+  # plus validated jobs on https://apiserver.mpprouter.dev for the same service — that is its purpose. Those
   # destinations are chosen per call by the user, not pinned here.
   network_endpoints:
     - apiserver.mpprouter.dev       # MPP Router catalog
@@ -103,6 +104,12 @@ metadata:
 ---
 
 # stellar-agent-wallet
+
+## Currency discovery
+
+The wallet pays for APIs with Stellar USDC. Its cross-chain sender funds intents with Stellar USDC; ask for a quote for the exact destination. A direct Stellar Classic payment accepts native XLM or an issued asset with an explicit, independently verified code and issuer. A Stellar USDT0 (Beta) or EURC deposit requires the invoice’s exact asset, issuer, destination, memo and an appropriate trustline.
+
+For other payment currencies, use [Rozo's accepted currencies](https://docs.rozo.ai/start/accepted-currencies) and select the network and coin offered on the current invoice. Hosted Checkout options include USDC, USDT, BTC (Lightning or eligible on-chain invoices), transparent ZEC, invoice-specific shielded ZEC (Beta), ETH, BNB, SOL, POL, TRX and Gram (TON). API-only and invitation routes are labeled in the directory. These routes use a wallet for their source network.
 
 ## Security — Read Before Install
 
@@ -118,7 +125,7 @@ This skill is a **Stellar wallet**. It signs on-chain transactions using a priva
 
 **Every mainnet spend prompts before signing — do not bypass this.** `send-payment` and `bridge` always prompt (unless `--yes`, which should never be used on mainnet without independently verifying the transaction). `pay-per-call` prompts before every mainnet payment with no persistent autopay — confirmation is required for every call.
 
-**Session-only automation with `--max-auto`, capped at $5.00:** For scripted pipelines, pass `--max-auto <USD>` to skip the prompt for payments at or below that amount within the current process only. This setting is never saved to disk and expires when the process exits. Values above `$5.00` are **rejected** — unattended signing is meant for per-call API prices, and a wide ceiling would let a compromised 402 server drain the wallet without a single prompt. Always combine with `--expect-pay-to`/`--expect-amount` to validate the recipient and amount before signing.
+**Session-only automation with `--max-auto`, capped at $5.00:** For scripted pipelines, pass `--max-auto <USD>` to skip the prompt for payments at or below that amount within the current process only. This setting is never saved to disk and expires when the process exits. Values above `$5.00` are **rejected** — unattended signing is meant for per-call API prices, and a wide ceiling would let a compromised 402 server drain the wallet without a single prompt. Unattended mainnet calls with either `--yes` or `--max-auto` require `--expect-pay-to`, `--expect-asset` and an exact `--expect-amount`. Set them from an independent trusted quote. Both flags use the $5 cap; larger payments prompt.
 
 **`pay-per-call` will pay any URL you point it at — always pass `--expect-pay-to <G...>` and `--expect-amount <USDC>`.** These flags make the script refuse to sign a 402 whose recipient or price drifts from what you expect. Without them, a compromised or misconfigured 402 server can redirect funds to any address. Omitting both flags is only appropriate in a fully-controlled test environment.
 
@@ -187,7 +194,7 @@ This skill contacts these endpoints on its own:
 | `horizon.stellar.org` | Stellar Horizon REST API (mainnet) |
 | `mainnet.sorobanrpc.com` | Soroban RPC (mainnet) |
 
-In addition, `pay-per-call` fetches whatever 402 service URL you point it at, plus any poll URL that service returns — that is its purpose, and those destinations are chosen per call, not fixed here. Pass `--expect-pay-to` / `--expect-amount` so a malicious or misconfigured service cannot redirect the payment.
+In addition, `pay-per-call` fetches whatever 402 service URL you point it at, plus validated jobs on https://apiserver.mpprouter.dev for the same service — that is its purpose, and those destinations are chosen per call, not fixed here. Pass `--expect-pay-to` / `--expect-amount` so a malicious or misconfigured service cannot redirect the payment.
 
 Wallet addresses, payment amounts, and bridge recipients are transmitted to these providers as part of normal operation. Use testnet endpoints while evaluating; override with `--horizon-url` and `--rpc-url` if needed.
 
@@ -199,7 +206,7 @@ Automated scanners will flag the following. These are intentional design choices
 |---|---|---|
 | Defaults to mainnet | Wallet skills must work on mainnet; testnet is opt-in | Always pass `--network testnet` while prototyping |
 | `--yes` bypass | Required for headless automation pipelines | Never use on mainnet without independently verifying the transaction |
-| `--max-auto` session limit | Allows scripted pipelines to run without per-call prompts | Hard-capped at $5.00; keep it far lower; combine with `--expect-pay-to`/`--expect-amount`; expires on process exit, never persisted |
+| `--max-auto` session limit | Allows scripted pipelines to run without per-call prompts | Hard-capped at $5.00; keep it far lower; requires exact recipient, asset and amount expectations; expires on process exit, never persisted |
 | Signs from 402 challenge fields | The payment target is supplied by the server | Always pass `--expect-pay-to`/`--expect-amount`/`--expect-asset` to validate before signing |
 | Private key access | This is a wallet — signing requires the key | Use a dedicated hot wallet with a small balance; never connect a primary account |
 | Dotenv fallback | Legacy compatibility for `STELLAR_SECRET` in `.env` | Use explicit `--secret-file` or `--identity`; keep main wallet secrets out of `.env` |
@@ -316,7 +323,7 @@ How it works:
 
 Rozo handles routing, liquidity, and settlement in one POST.
 
-**Supported payout chains:** Ethereum, Arbitrum, Base, BSC, Polygon, Solana, Stellar. USDC everywhere, USDT only on EVM.
+**Supported payout chains:** Ethereum, Arbitrum, Base, BSC, Polygon, Solana, Stellar. USDC across these destinations. This wallet creates public USDC payout intents only. Ordinary USDT settlement is private beta.
 
 **Rule of thumb:** if money needs to leave Stellar for another chain, route through Rozo via `bridge` or `send-payment` — never build your own cross-chain glue.
 
