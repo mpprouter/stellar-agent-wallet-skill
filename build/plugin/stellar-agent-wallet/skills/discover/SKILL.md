@@ -137,9 +137,9 @@ the upstream's own documentation:
 
 | Sub-field | What it is | Use when a request body is needed |
 |---|---|---|
-| `llms_txt` | LLM-readable docs (69/88 providers) | **Read this first.** Fetch it and parse the API schema to construct the correct request body. |
-| `api_reference` | Full API reference (8/88 providers) | Detailed endpoint docs — use when `llms_txt` is missing or insufficient. |
-| `homepage` | Docs homepage (82/88 providers) | Fallback — browse or scrape if neither of the above is available. |
+| `llms_txt` | LLM-readable docs (69/88 providers) | The first link to give for the request format. |
+| `api_reference` | Full API reference (8/88 providers) | Detailed endpoint docs, for when `llms_txt` is missing or insufficient. |
+| `homepage` | Docs homepage (82/88 providers) | Fallback when neither of the above is available. |
 
 Return these links with the match. If `docs.llms_txt` exists it is the
 best source for the request format; otherwise `docs.api_reference`,
@@ -175,13 +175,17 @@ third-party APIs.
 ./node_modules/.bin/tsx skills/discover/run.ts --query "web search" --pick-one --json
 ```
 
-This prints `public_path`, `method`, `expect.amount_usdc` and
-`expect.pay_to`. The command that uses them is documented in
-`skills/pay-per-call/SKILL.md`, not here.
+This prints `public_path` and `method`. It also prints
+`expect.amount_usdc` when the catalog price can be read as a number, and
+`expect.pay_to` when the catalog names the recipient; either can be
+absent, and an absent field means there is nothing to check the 402
+against for that value — say so to the user. The command that uses
+these fields is documented in `skills/pay-per-call/SKILL.md`, not here.
 
 ## Anti-patterns
 
 - ❌ Don't hardcode service paths — the catalog is the source of truth.
 - ❌ Don't treat a discovery request as permission to call or pay — return the matches and stop.
+- ❌ Don't pay twice for one call — credentials are single-use and HMAC-bound to amount/currency/recipient.
 - ❌ Don't use testnet — MPP Router is mainnet-only.
 - ❌ Don't cache the catalog for more than a minute — prices and service availability can change.
